@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { EnvelopeSimple, CheckCircle, ArrowRight } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
+import { authApi } from "../api/auth";
 
 const maskEmail = (email) => {
   if (!email) return "";
@@ -43,17 +44,24 @@ function VerifyCode() {
     }
     setError("");
     setLoading(true);
-
-    await new Promise((r) => setTimeout(r, 1000));
-    setLoading(false);
-
-    navigate("/reset-password", { state: { email, codigo: codigoCompleto } });
+    try {
+      const res = await authApi.verifyResetCode(email, codigoCompleto);
+      const { resetToken } = res.data;
+      navigate("/reset-password", { state: { resetToken } });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleReenviar = async () => {
     setReenv(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    setTimeout(() => setReenv(false), 3000);
+    try {
+      await authApi.forgotPassword(email);
+    } finally {
+      setTimeout(() => setReenv(false), 3000);
+    }
   };
 
   return (

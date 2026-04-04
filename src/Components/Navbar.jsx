@@ -1,36 +1,67 @@
-import { MagnifyingGlass, Bell } from "@phosphor-icons/react";
-import userPhoto from "../assets/hero.png";
+import { useEffect, useState } from "react";
+import { Bell, MagnifyingGlass } from "@phosphor-icons/react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { notificacionesApi } from "../api/notificaciones";
 
-function Navbar() {
+function Navbar({ searchValue, onSearch }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    notificacionesApi.getAll()
+      .then((res) => {
+        const lista = res?.data ?? [];
+        setUnread(lista.filter((n) => !n.read).length);
+      })
+      .catch(() => {});
+  }, []);
+
+  const initials = user?.username
+    ? user.username.slice(0, 2).toUpperCase()
+    : "??";
+
   return (
-    <>
-      <header className="flex items-center flex-shrink-0 gap-4 px-6 py-3 bg-white shadow-xl rounded-2xl">
-        <input
-          type="text"
-          placeholder=""
-          className="flex-1 px-5 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-full focus:outline-none focus:border-gray-400"
-        />
-
-        <button className="flex items-center justify-center flex-shrink-0 transition-colors border border-gray-300 rounded-full w-9 h-9 hover:bg-gray-100">
-          <MagnifyingGlass size={18} weight="bold" className="text-gray-700" />
-        </button>
-
-        <div className="flex-shrink-0 w-px h-8 bg-gray-300" />
-
-        <button className="flex items-center justify-center flex-shrink-0 transition-colors border border-gray-300 rounded-full w-9 h-9 hover:bg-gray-100">
-          <Bell size={18} weight="fill" className="text-gray-800" />
-        </button>
-
-        <div className="flex items-center gap-2">
-          <img
-            src={userPhoto}
-            alt="avatar"
-            className="object-cover border border-gray-300 rounded-full w-9 h-9"
+    <header className="flex items-center flex-shrink-0 gap-4 px-6 py-3 bg-white shadow-xl rounded-2xl">
+      {onSearch && (
+        <div className="flex items-center flex-1 gap-3 px-4 py-2 border border-gray-300 rounded-full focus-within:border-purple-400 transition-colors bg-white">
+          <MagnifyingGlass size={16} weight="bold" className="flex-shrink-0 text-gray-400" />
+          <input
+            type="text"
+            value={searchValue}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder="Buscar..."
+            className="flex-1 text-sm text-gray-700 placeholder-gray-400 bg-transparent focus:outline-none"
           />
-          <span className="text-sm font-medium text-gray-800">Username</span>
         </div>
-      </header>
-    </>
+      )}
+
+      <div className={onSearch ? "" : "ml-auto"} />
+
+      <button
+        onClick={() => navigate("/notificaciones")}
+        className="relative flex items-center justify-center flex-shrink-0 transition-colors border border-gray-300 rounded-full w-9 h-9 hover:bg-gray-100"
+      >
+        <Bell size={18} weight="fill" className="text-gray-800" />
+        {unread > 0 && (
+          <span className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 text-[10px] font-bold text-white bg-purple-600 rounded-full">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </button>
+
+      <div className="flex-shrink-0 w-px h-8 bg-gray-300" />
+
+      <div className="flex items-center gap-2">
+        <div className="flex items-center justify-center flex-shrink-0 w-9 h-9 bg-purple-600 rounded-full">
+          <span className="text-xs font-bold text-white">{initials}</span>
+        </div>
+        <span className="text-sm font-medium text-gray-800">
+          {user?.username ?? ""}
+        </span>
+      </div>
+    </header>
   );
 }
 

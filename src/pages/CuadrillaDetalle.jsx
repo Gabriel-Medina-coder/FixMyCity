@@ -1,70 +1,62 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
-import {
-  ArrowLeft,
-  Trash,
-  Pencil,
-  UsersThree,
-  Warning,
-  Plus,
-} from "@phosphor-icons/react";
+import { ArrowLeft, Pencil, UsersThree, Plus } from "@phosphor-icons/react";
 import logoStarSoft from "../assets/StarSoft.png";
+import { cuadrillasApi } from "../api/cuadrillas";
 
-const cuadrillasData = {
-  "001": {
-    nombre: "Cuadrilla 001",
-    estado: "Activo",
-    miembros: [
-      { nombre: "Delgado Gomez Diego", rol: "Líder" },
-      { nombre: "Gutierrez Reynoso Jonathan", rol: "Voluntario" },
-      { nombre: "Medina Nava César Gabriel", rol: "Voluntario" },
-      { nombre: "Basurto Ocampo Andrea", rol: "Voluntario" },
-      { nombre: "Mejia Barrera José Eduardo", rol: "Voluntario" },
-    ],
-    reportes: [
-      { id: "012", reporte: "Bache", estado: "Resuelta" },
-      { id: "015", reporte: "Limpieza", estado: "Resuelta" },
-      { id: "021", reporte: "Denuncia", estado: "Resuelta" },
-      { id: "001", reporte: "Limpieza", estado: "Resuelta" },
-      { id: "003", reporte: "Control de trafico", estado: "Resuelta" },
-      { id: "005", reporte: "Limpieza", estado: "Resuelta" },
-      { id: "030", reporte: "Arbol caido", estado: "Resuelta" },
-    ],
-  },
-  "002": {
-    nombre: "Cuadrilla 002",
-    estado: "Pendiente",
-    miembros: [
-      { nombre: "Castro Zarrabal Anthonhy", rol: "Líder" },
-      { nombre: "Flores Mendoza Karla", rol: "Voluntario" },
-    ],
-    reportes: [],
-  },
+const STATUS_LABEL = { ACTIVE: "Activo", INACTIVE: "Inactivo", PAUSED: "Pausado" };
+const STATUS_BADGE = {
+  ACTIVE:   "bg-green-500 text-white",
+  INACTIVE: "bg-gray-400 text-white",
+  PAUSED:   "bg-yellow-400 text-white",
 };
-
-const rolColors = {
-  Líder: "bg-red-500   text-white",
-  Voluntario: "bg-green-500 text-white",
-};
-
-const estadoCuadrilla = {
-  Activo: "bg-green-500 text-white",
-  Pendiente: "bg-yellow-400 text-white",
-  Inactivo: "bg-gray-400  text-white",
-};
+const ROL_LABEL = { LEADER: "Líder", MEMBER: "Voluntario" };
+const ROL_BADGE = { LEADER: "bg-red-500 text-white", MEMBER: "bg-green-500 text-white" };
 
 function CuadrillaDetalle() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const datos = cuadrillasData[id] || cuadrillasData["001"];
+  const [cuadrilla, setCuadrilla] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const [editando, setEditando] = useState(false);
+  useEffect(() => {
+    cuadrillasApi
+      .getAll()
+      .then((res) => {
+        const found = (res.data ?? []).find((c) => String(c.id) === String(id));
+        if (!found) setError("Cuadrilla no encontrada");
+        else setCuadrilla(found);
+      })
+      .catch(() => setError("No se pudo cargar la cuadrilla"))
+      .finally(() => setLoading(false));
+  }, [id]);
 
-  const handleEliminar = () => {
-    if (window.confirm(`¿Eliminar la ${datos.nombre}?`))
-      navigate("/cuadrillas");
-  };
+  if (loading) {
+    return (
+      <MainContainer>
+        <div className="flex items-center justify-center h-full">
+          <span className="text-sm text-gray-400">Cargando cuadrilla...</span>
+        </div>
+      </MainContainer>
+    );
+  }
+
+  if (error || !cuadrilla) {
+    return (
+      <MainContainer>
+        <div className="flex flex-col items-center justify-center gap-4 h-full">
+          <p className="text-sm text-red-500">{error || "Cuadrilla no encontrada"}</p>
+          <button onClick={() => navigate("/cuadrillas")} className="text-sm text-purple-600 hover:underline">
+            Volver a cuadrillas
+          </button>
+        </div>
+      </MainContainer>
+    );
+  }
+
+  const miembros = cuadrilla.members ?? [];
 
   return (
     <MainContainer
@@ -83,20 +75,15 @@ function CuadrillaDetalle() {
       <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate("/cuadrillas")}
-              className="text-gray-700 transition-colors hover:text-gray-900"
-            >
+            <button onClick={() => navigate("/cuadrillas")} className="text-gray-700 transition-colors hover:text-gray-900">
               <ArrowLeft size={26} weight="bold" />
             </button>
-            <h1 className="text-xl font-bold text-gray-900">{datos.nombre}</h1>
+            <h1 className="text-xl font-bold text-gray-900">{cuadrilla.name}</h1>
           </div>
 
           <div className="flex items-center gap-3">
-            <span
-              className={`px-5 py-2 rounded-full text-sm font-bold ${estadoCuadrilla[datos.estado]}`}
-            >
-              {datos.estado}
+            <span className={`px-5 py-2 rounded-full text-sm font-bold ${STATUS_BADGE[cuadrilla.status] ?? "bg-gray-200 text-gray-700"}`}>
+              {STATUS_LABEL[cuadrilla.status] ?? cuadrilla.status}
             </span>
             <button
               onClick={() => navigate(`/cuadrillas/${id}/editar`)}
@@ -105,100 +92,53 @@ function CuadrillaDetalle() {
             >
               <Pencil size={22} weight="fill" />
             </button>
-            <button
-              onClick={handleEliminar}
-              className="text-gray-600 transition-colors hover:text-red-500"
-              title="Eliminar"
-            >
-              <Trash size={22} weight="fill" />
-            </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-5">
             <div className="flex items-center justify-center py-10 bg-gray-100 rounded-2xl">
-              <img
-                src={logoStarSoft}
-                alt="Icono cuadrilla"
-                className="object-contain w-40 h-40 opacity-80"
-              />
+              <img src={logoStarSoft} alt="Icono cuadrilla" className="object-contain w-40 h-40 opacity-80" />
             </div>
 
             <div className="flex flex-col gap-4 p-5 bg-white shadow-sm rounded-2xl">
               <div className="flex items-center gap-2">
                 <UsersThree size={22} weight="fill" className="text-gray-800" />
                 <h2 className="text-lg font-bold text-gray-900">Miembros</h2>
+                <span className="ml-auto text-xs text-gray-400">{miembros.length} integrante{miembros.length !== 1 ? "s" : ""}</span>
               </div>
 
-              <div className="flex flex-col gap-2">
-                {datos.miembros.map(({ nombre, rol }) => (
-                  <div
-                    key={nombre}
-                    className="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-xl"
-                  >
-                    <span className="text-sm font-medium text-gray-800">
-                      {nombre}
-                    </span>
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-bold ${rolColors[rol]}`}
-                    >
-                      {rol}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {miembros.length === 0 ? (
+                <p className="text-sm text-center text-gray-400 py-4">Sin miembros asignados</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {miembros.map((m) => (
+                    <div key={m.userId} className="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-xl">
+                      <span className="text-sm font-medium text-gray-800">{m.username}</span>
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${ROL_BADGE[m.role] ?? "bg-gray-200 text-gray-700"}`}>
+                        {ROL_LABEL[m.role] ?? m.role}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
           <div className="flex flex-col gap-4 p-5 bg-white shadow-sm rounded-2xl">
-            <div className="flex items-center gap-2">
-              <Warning size={22} weight="fill" className="text-gray-800" />
-              <h2 className="text-lg font-bold text-gray-900">
-                Reportes atendidos
-              </h2>
+            <h2 className="text-lg font-bold text-gray-900">Información</h2>
+            <div className="flex flex-col gap-3">
+              <div>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Municipio</p>
+                <p className="text-sm text-gray-800 mt-1">{cuadrilla.municipality ?? "-"}</p>
+              </div>
+              {cuadrilla.description && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Descripción</p>
+                  <p className="text-sm text-gray-800 mt-1">{cuadrilla.description}</p>
+                </div>
+              )}
             </div>
-
-            {datos.reportes.length > 0 ? (
-              <div className="overflow-y-auto max-h-[480px] rounded-xl border border-gray-100">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-white border-b border-gray-200">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold text-left text-gray-700">
-                        ID
-                      </th>
-                      <th className="px-4 py-3 font-semibold text-left text-gray-700">
-                        Reporte
-                      </th>
-                      <th className="px-4 py-3 font-semibold text-right text-gray-700">
-                        Estado
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {datos.reportes.map(({ id: rid, reporte, estado }) => (
-                      <tr
-                        key={rid}
-                        className="transition-colors border-b border-gray-50 hover:bg-gray-50"
-                      >
-                        <td className="px-4 py-2 text-gray-500">{rid}</td>
-                        <td className="px-4 py-2 text-gray-800">[{reporte}]</td>
-                        <td className="px-4 py-2 text-right">
-                          <span className="inline-block px-3 py-1 text-xs font-semibold text-white bg-green-500 rounded-full">
-                            {estado}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-3 py-16 text-gray-400">
-                <Warning size={36} weight="thin" />
-                <p className="text-sm">Sin reportes atendidos aún</p>
-              </div>
-            )}
           </div>
         </div>
       </div>

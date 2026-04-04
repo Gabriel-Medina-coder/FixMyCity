@@ -1,57 +1,23 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import {
-  ArrowLeft,
-  UsersThree,
-  Warning,
-  MagnifyingGlass,
-  Plus,
-  X,
-  UserPlus,
-  Crown,
+  ArrowLeft, UsersThree, MagnifyingGlass, Plus, X, UserPlus, Warning, Crown,
 } from "@phosphor-icons/react";
 import logoStarSoft from "../assets/StarSoft.png";
-
-const usuariosDisponibles = [
-  { id: "u01", nombre: "Gutierrez Reynoso Jonathan" },
-  { id: "u02", nombre: "Medina Nava César Gabriel" },
-  { id: "u03", nombre: "Basurto Ocampo Andrea" },
-  { id: "u04", nombre: "Mejia Barrera José Eduardo" },
-  { id: "u05", nombre: "Ramírez Torres Luis Fernando" },
-  { id: "u06", nombre: "Flores Mendoza Karla Patricia" },
-  { id: "u07", nombre: "Hernández Pérez Miguel Ángel" },
-  { id: "u08", nombre: "López Sánchez Ana Gabriela" },
-];
+import { cuadrillasApi } from "../api/cuadrillas";
 
 const MAX_MIEMBROS = 5;
 
-function ConfirmModal({
-  onClose,
-  onConfirm,
-  icono: Icono,
-  iconoBg,
-  iconoColor,
-  linea1,
-  nombre,
-  linea2,
-}) {
+function ConfirmModal({ onClose, onConfirm, icono: Icono, iconoBg, iconoColor, linea1, nombre, linea2, loading }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={onClose}
-      />
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
-        <button
-          onClick={onClose}
-          className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600"
-        >
+        <button onClick={onClose} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
           <X size={20} weight="bold" />
         </button>
-        <div
-          className={`flex items-center justify-center w-16 h-16 ${iconoBg} rounded-full`}
-        >
+        <div className={`flex items-center justify-center w-16 h-16 ${iconoBg} rounded-full`}>
           <Icono size={32} weight="fill" className={iconoColor} />
         </div>
         <div className="flex flex-col items-center gap-1 text-center">
@@ -60,17 +26,11 @@ function ConfirmModal({
           <p className="text-lg font-bold text-gray-900">{linea2}</p>
         </div>
         <div className="flex w-full gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 py-3 text-sm font-semibold text-white transition-colors bg-red-500 shadow-md rounded-2xl hover:bg-red-600"
-          >
+          <button onClick={onClose} disabled={loading} className="flex-1 py-3 text-sm font-semibold text-white bg-red-500 shadow-md rounded-2xl hover:bg-red-600 disabled:opacity-50">
             Cancelar
           </button>
-          <button
-            onClick={onConfirm}
-            className="flex-1 py-3 text-sm font-semibold text-white transition-colors bg-green-500 shadow-md rounded-2xl hover:bg-green-600"
-          >
-            Aceptar
+          <button onClick={onConfirm} disabled={loading} className="flex-1 py-3 text-sm font-semibold text-white bg-green-500 shadow-md rounded-2xl hover:bg-green-600 disabled:opacity-50">
+            {loading ? "..." : "Aceptar"}
           </button>
         </div>
       </div>
@@ -81,39 +41,23 @@ function ConfirmModal({
 function SalirModal({ onConfirm, onCancel }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={onCancel}
-      />
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
       <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
-        <button
-          onClick={onCancel}
-          className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600"
-        >
+        <button onClick={onCancel} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
           <X size={20} weight="bold" />
         </button>
         <div className="flex items-center justify-center w-16 h-16 bg-yellow-100 rounded-full">
           <Warning size={32} weight="fill" className="text-yellow-500" />
         </div>
         <div className="flex flex-col items-center gap-2 text-center">
-          <h2 className="text-xl font-bold text-gray-900">
-            ¿Salir sin guardar?
-          </h2>
-          <p className="text-sm text-gray-500">
-            Los datos ingresados se perderán si sales ahora.
-          </p>
+          <h2 className="text-xl font-bold text-gray-900">¿Salir sin guardar?</h2>
+          <p className="text-sm text-gray-500">Los datos ingresados se perderán si sales ahora.</p>
         </div>
         <div className="flex w-full gap-3">
-          <button
-            onClick={onCancel}
-            className="flex-1 py-3 text-sm font-semibold text-gray-600 transition-colors border-2 border-gray-200 rounded-2xl hover:bg-gray-50"
-          >
+          <button onClick={onCancel} className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50">
             Cancelar
           </button>
-          <button
-            onClick={onConfirm}
-            className="flex-1 py-3 text-sm font-semibold text-white transition-colors bg-red-500 shadow-md rounded-2xl hover:bg-red-600"
-          >
+          <button onClick={onConfirm} className="flex-1 py-3 text-sm font-semibold text-white bg-red-500 shadow-md rounded-2xl hover:bg-red-600">
             Salir
           </button>
         </div>
@@ -125,13 +69,24 @@ function SalirModal({ onConfirm, onCancel }) {
 function RegistrarCuadrilla() {
   const navigate = useNavigate();
 
+  const [voluntariosDisponibles, setVoluntariosDisponibles] = useState([]);
   const [miembros, setMiembros] = useState([]);
+  const [municipality, setMunicipality] = useState("");
+  const [description, setDescription] = useState("");
   const [buscar, setBuscar] = useState("");
   const [modalAgregar, setModalAgregar] = useState(null);
   const [modalSalir, setModalSalir] = useState(false);
   const [pendingNav, setPendingNav] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
 
-  const hayCambios = miembros.length > 0;
+  useEffect(() => {
+    cuadrillasApi
+      .getVolunteers()
+      .then((res) => setVoluntariosDisponibles(res.data ?? []));
+  }, []);
+
+  const hayCambios = miembros.length > 0 || municipality.trim() !== "" || description.trim() !== "";
 
   const navegarSeguro = (ruta) => {
     if (hayCambios) {
@@ -142,10 +97,13 @@ function RegistrarCuadrilla() {
     }
   };
 
-  const usuariosFiltrados = usuariosDisponibles.filter(
-    (u) =>
-      !miembros.find((m) => m.id === u.id) &&
-      u.nombre.toLowerCase().includes(buscar.toLowerCase()),
+  const nombreVoluntario = (v) =>
+    v.firstName ? `${v.firstName} ${v.lastName ?? ""}`.trim() : v.username;
+
+  const filtrados = voluntariosDisponibles.filter(
+    (v) =>
+      !miembros.find((m) => m.username === v.username) &&
+      nombreVoluntario(v).toLowerCase().includes(buscar.toLowerCase())
   );
 
   const handleConfirmarAgregar = () => {
@@ -155,22 +113,39 @@ function RegistrarCuadrilla() {
     setModalAgregar(null);
   };
 
-  const handleEliminar = (id) => {
+  const handleEliminar = (username) => {
     setMiembros((prev) => {
-      const nuevos = prev.filter((m) => m.id !== id);
-      if (prev.find((m) => m.id === id)?.rol === "Líder" && nuevos.length > 0) {
+      const nuevos = prev.filter((m) => m.username !== username);
+      if (prev.find((m) => m.username === username)?.rol === "Líder" && nuevos.length > 0) {
         nuevos[0] = { ...nuevos[0], rol: "Líder" };
       }
       return nuevos;
     });
   };
 
-  const handleRegistrar = () => {
-    if (miembros.length === 0) {
-      alert("Agrega al menos un miembro a la cuadrilla");
+  const handleRegistrar = async () => {
+    if (!municipality.trim()) {
+      setError("El municipio es obligatorio");
       return;
     }
-    navigate("/cuadrillas");
+    if (miembros.length === 0) {
+      setError("Agrega al menos un miembro a la cuadrilla");
+      return;
+    }
+    setError("");
+    setGuardando(true);
+    try {
+      await cuadrillasApi.create(
+        municipality.trim(),
+        description.trim() || undefined,
+        miembros.map((m) => m.username)
+      );
+      navigate("/cuadrillas");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const espaciosLibres = MAX_MIEMBROS - miembros.length;
@@ -192,100 +167,86 @@ function RegistrarCuadrilla() {
       >
         <div className="flex flex-col gap-6">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => navegarSeguro("/cuadrillas")}
-              className="text-gray-700 transition-colors hover:text-gray-900"
-            >
+            <button onClick={() => navegarSeguro("/cuadrillas")} className="text-gray-700 transition-colors hover:text-gray-900">
               <ArrowLeft size={26} weight="bold" />
             </button>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Registrar cuadrilla
-            </h1>
+            <h1 className="text-2xl font-bold text-gray-900">Registrar cuadrilla</h1>
           </div>
 
+          {/* Campos requeridos */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-semibold text-gray-700">Municipio *</label>
+              <input
+                type="text"
+                value={municipality}
+                onChange={(e) => setMunicipality(e.target.value)}
+                placeholder="Ej. Cuernavaca"
+                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-semibold text-gray-700">Descripción</label>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Descripción opcional"
+                maxLength={500}
+                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400"
+              />
+            </div>
+          </div>
+
+          {error && <p className="text-sm text-red-500">{error}</p>}
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Miembros seleccionados */}
             <div className="flex flex-col gap-5">
               <div className="flex items-center justify-center py-10 bg-gray-100 rounded-2xl">
-                <img
-                  src={logoStarSoft}
-                  alt="Icono cuadrilla"
-                  className="object-contain w-36 h-36 opacity-80"
-                />
+                <img src={logoStarSoft} alt="Icono cuadrilla" className="object-contain w-36 h-36 opacity-80" />
               </div>
 
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
-                  <UsersThree
-                    size={22}
-                    weight="fill"
-                    className="text-gray-800"
-                  />
+                  <UsersThree size={22} weight="fill" className="text-gray-800" />
                   <h2 className="text-lg font-bold text-gray-900">Miembros</h2>
-                  <span className="ml-auto text-xs text-gray-400">
-                    {miembros.length}/{MAX_MIEMBROS}
-                  </span>
+                  <span className="ml-auto text-xs text-gray-400">{miembros.length}/{MAX_MIEMBROS}</span>
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  {miembros.map(({ id, nombre, rol }) => (
-                    <div
-                      key={id}
-                      className="flex items-center justify-between px-4 py-3 bg-white border border-gray-200 shadow-sm rounded-xl"
-                    >
+                  {miembros.map(({ username, rol }) => (
+                    <div key={username} className="flex items-center justify-between px-4 py-3 bg-white border border-gray-200 shadow-sm rounded-xl">
                       <div className="flex items-center gap-2">
-                        {rol === "Líder" && (
-                          <Crown
-                            size={16}
-                            weight="fill"
-                            className="flex-shrink-0 text-yellow-500"
-                          />
-                        )}
-                        <span className="text-sm font-medium text-gray-800">
-                          {nombre}
-                        </span>
+                        {rol === "Líder" && <Crown size={16} weight="fill" className="flex-shrink-0 text-yellow-500" />}
+                        <span className="text-sm font-medium text-gray-800">{username}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-bold ${rol === "Líder" ? "bg-red-500 text-white" : "bg-green-500 text-white"}`}
-                        >
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${rol === "Líder" ? "bg-red-500 text-white" : "bg-green-500 text-white"}`}>
                           {rol}
                         </span>
-                        <button
-                          onClick={() => handleEliminar(id)}
-                          className="text-gray-400 transition-colors hover:text-red-500"
-                        >
+                        <button onClick={() => handleEliminar(username)} className="text-gray-400 transition-colors hover:text-red-500">
                           <X size={16} weight="bold" />
                         </button>
                       </div>
                     </div>
                   ))}
-
                   {Array.from({ length: espaciosLibres }).map((_, i) => (
-                    <div
-                      key={`empty-${i}`}
-                      className="flex items-center gap-3 px-4 py-3 bg-gray-100 border border-gray-200 rounded-xl"
-                    >
-                      <Plus
-                        size={18}
-                        weight="bold"
-                        className="flex-shrink-0 text-gray-400"
-                      />
-                      <span className="text-sm text-gray-400">
-                        Agregar voluntario
-                      </span>
+                    <div key={`empty-${i}`} className="flex items-center gap-3 px-4 py-3 bg-gray-100 border border-gray-200 rounded-xl">
+                      <Plus size={18} weight="bold" className="flex-shrink-0 text-gray-400" />
+                      <span className="text-sm text-gray-400">Agregar voluntario</span>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
 
+            {/* Voluntarios disponibles */}
             <div className="flex flex-col gap-4">
               <div className="flex flex-col flex-1 gap-4 p-5 bg-white shadow-sm rounded-2xl">
                 <div className="flex items-center gap-2">
                   <Warning size={20} weight="fill" className="text-gray-800" />
-                  <h2 className="text-lg font-bold text-gray-900">
-                    Voluntarios
-                  </h2>
+                  <h2 className="text-lg font-bold text-gray-900">Voluntarios</h2>
                 </div>
 
                 <div className="flex items-center gap-3 px-4 py-3 transition-colors border-2 border-gray-200 rounded-full focus-within:border-purple-400">
@@ -296,47 +257,28 @@ function RegistrarCuadrilla() {
                     onChange={(e) => setBuscar(e.target.value)}
                     className="flex-1 text-sm text-gray-700 placeholder-gray-400 bg-transparent focus:outline-none"
                   />
-                  <MagnifyingGlass
-                    size={18}
-                    className="flex-shrink-0 text-gray-400"
-                  />
+                  <MagnifyingGlass size={18} className="flex-shrink-0 text-gray-400" />
                 </div>
 
                 <div className="flex flex-col gap-2 overflow-y-auto max-h-[380px]">
-                  {usuariosFiltrados.length > 0 ? (
-                    usuariosFiltrados.map((u) => (
+                  {filtrados.length > 0 ? (
+                    filtrados.map((v) => (
                       <button
-                        key={u.id}
-                        onClick={() => espaciosLibres > 0 && setModalAgregar(u)}
+                        key={v.id ?? v.username}
+                        onClick={() => espaciosLibres > 0 && setModalAgregar(v)}
                         disabled={espaciosLibres === 0}
                         className={`flex items-center justify-between w-full px-4 py-3 rounded-xl text-left transition-colors
-                          ${
-                            espaciosLibres === 0
-                              ? "bg-gray-50 cursor-not-allowed"
-                              : "bg-purple-50 hover:bg-purple-100 cursor-pointer"
-                          }`}
+                          ${espaciosLibres === 0 ? "bg-gray-50 cursor-not-allowed" : "bg-purple-50 hover:bg-purple-100 cursor-pointer"}`}
                       >
-                        <span
-                          className={`text-sm font-medium ${espaciosLibres === 0 ? "text-gray-300" : "text-purple-700"}`}
-                        >
-                          {u.nombre}
+                        <span className={`text-sm font-medium ${espaciosLibres === 0 ? "text-gray-300" : "text-purple-700"}`}>
+                          {nombreVoluntario(v)}
                         </span>
-                        <Plus
-                          size={20}
-                          weight="bold"
-                          className={
-                            espaciosLibres === 0
-                              ? "text-gray-300"
-                              : "text-purple-500"
-                          }
-                        />
+                        <Plus size={20} weight="bold" className={espaciosLibres === 0 ? "text-gray-300" : "text-purple-500"} />
                       </button>
                     ))
                   ) : (
                     <p className="py-6 text-sm text-center text-gray-400">
-                      {buscar
-                        ? "Sin resultados"
-                        : "No hay voluntarios disponibles"}
+                      {buscar ? "Sin resultados" : "No hay voluntarios disponibles"}
                     </p>
                   )}
                 </div>
@@ -351,9 +293,10 @@ function RegistrarCuadrilla() {
                 </button>
                 <button
                   onClick={handleRegistrar}
-                  className="flex-1 py-3 text-sm font-semibold text-white transition-colors bg-green-500 shadow-md rounded-2xl hover:bg-green-600"
+                  disabled={guardando}
+                  className="flex-1 py-3 text-sm font-semibold text-white transition-colors bg-green-500 shadow-md rounded-2xl hover:bg-green-600 disabled:opacity-60"
                 >
-                  Registrar
+                  {guardando ? "Registrando..." : "Registrar"}
                 </button>
               </div>
             </div>
@@ -369,17 +312,14 @@ function RegistrarCuadrilla() {
           iconoBg="bg-purple-100"
           iconoColor="text-purple-500"
           linea1="¿Agregar a"
-          nombre={modalAgregar?.nombre}
+          nombre={nombreVoluntario(modalAgregar)}
           linea2={miembros.length === 0 ? "como líder?" : "a la cuadrilla?"}
         />
       )}
 
       {modalSalir && (
         <SalirModal
-          onConfirm={() => {
-            setModalSalir(false);
-            navigate(pendingNav || "/cuadrillas");
-          }}
+          onConfirm={() => { setModalSalir(false); navigate(pendingNav || "/cuadrillas"); }}
           onCancel={() => setModalSalir(false)}
         />
       )}

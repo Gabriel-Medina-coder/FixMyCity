@@ -2,18 +2,26 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Envelope, ArrowRight, LockKeyOpen } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
+import { authApi } from "../api/auth";
 
 function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    setLoading(false);
-    navigate("/verify-code", { state: { email } });
+    try {
+      await authApi.forgotPassword(email);
+      navigate("/verify-code", { state: { email } });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -49,6 +57,8 @@ function ForgotPassword() {
               />
             </div>
           </div>
+
+          {error && <p className="text-sm text-center text-red-500">{error}</p>}
 
           <button
             type="submit"

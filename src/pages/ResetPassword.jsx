@@ -8,6 +8,7 @@ import {
   CheckCircle,
 } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
+import { authApi } from "../api/auth";
 
 function ResetPassword() {
   const [password, setPassword] = useState("");
@@ -20,7 +21,7 @@ function ResetPassword() {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const email = location.state?.email || "";
+  const resetToken = location.state?.resetToken || "";
 
   const validaciones = [
     { texto: "Mínimo 8 caracteres", ok: password.length >= 8 },
@@ -46,12 +47,15 @@ function ResetPassword() {
     }
 
     setLoading(true);
-
-    await new Promise((r) => setTimeout(r, 1200));
-    setLoading(false);
-    setExito(true);
-
-    setTimeout(() => navigate("/login"), 2000);
+    try {
+      await authApi.resetPassword(resetToken, password, confirm);
+      setExito(true);
+      setTimeout(() => navigate("/login"), 2000);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
