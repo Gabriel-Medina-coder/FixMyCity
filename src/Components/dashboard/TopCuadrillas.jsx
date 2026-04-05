@@ -1,7 +1,7 @@
 import { UsersThree } from "@phosphor-icons/react";
 
 function TopCuadrillas({ squads = [], loading }) {
-  const top5 = [...squads]
+  const top5 = [...(Array.isArray(squads) ? squads : [])]
     .sort((a, b) => (b.members?.length ?? 0) - (a.members?.length ?? 0))
     .slice(0, 5);
 

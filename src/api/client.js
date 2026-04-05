@@ -8,7 +8,6 @@ async function request(path, options = {}) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
-    credentials: 'include',
     ...options,
   })
 
@@ -18,12 +17,12 @@ async function request(path, options = {}) {
   const json = hasBody ? await response.json() : null
 
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
+    // Solo cerrar sesión en 401 (token inválido/expirado).
+    // 403 significa autenticado pero sin permiso → no debe causar logout.
+    if (response.status === 401) {
       const isAuthEndpoint = path.startsWith('/auth')
       if (!isAuthEndpoint) {
-        localStorage.removeItem('fmc_user')
-        localStorage.removeItem('fmc_token')
-        window.location.href = '/login'
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'))
       }
     }
     throw new Error(json?.message || `Error ${response.status} en la solicitud`)

@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
 import MainContainer from "../Components/MainContainer";
-import { UsersThree, Eye, FunnelSimple, Plus, UserMinus } from "@phosphor-icons/react";
+import Paginacion from "../Components/Paginacion";
+import { UsersThree, Eye, FunnelSimple, Plus, UserMinus, Warning, X, ShieldCheck } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { usuariosApi } from "../api/usuarios";
+
+const POR_PAGINA = 10;
 
 const ROLE_LABEL = { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", CITIZEN: "Ciudadano" };
 const ROLE_BADGE = {
@@ -14,13 +17,91 @@ const STATUS_LABEL  = { ACTIVE: "Activo", INACTIVE: "Inactivo" };
 const STATUS_BADGE  = { ACTIVE: "bg-green-500 text-white", INACTIVE: "bg-red-400 text-white" };
 
 const FILTRO_OPCIONES = [
-  { valor: "Todos",      label: "Todos" },
-  { valor: "ADMIN",      label: "Administrador" },
-  { valor: "SUPER_ADMIN",label: "Super Admin" },
-  { valor: "CITIZEN",    label: "Ciudadano" },
-  { valor: "ACTIVE",     label: "Activo" },
-  { valor: "INACTIVE",   label: "Inactivo" },
+  { valor: "Todos",       label: "Todos" },
+  { valor: "ADMIN",       label: "Administrador" },
+  { valor: "SUPER_ADMIN", label: "Super Admin" },
+  { valor: "CITIZEN",     label: "Ciudadano" },
+  { valor: "ACTIVE",      label: "Activo" },
+  { valor: "INACTIVE",    label: "Inactivo" },
 ];
+
+function ModalConfirmar({ usuario, onConfirm, onCancel, cargando }) {
+  const nombre = [usuario.firstName, usuario.lastName].filter(Boolean).join(" ") || usuario.username || `Usuario #${usuario.id}`;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
+      <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
+        <button onClick={onCancel} className="absolute text-gray-400 top-4 right-4 hover:text-gray-600">
+          <X size={20} weight="bold" />
+        </button>
+        <div className="flex items-center justify-center w-16 h-16 bg-red-100 rounded-full">
+          <UserMinus size={32} weight="fill" className="text-red-500" />
+        </div>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <h2 className="text-xl font-bold text-gray-900">¿Desactivar usuario?</h2>
+          <p className="text-sm text-gray-500">
+            <span className="font-semibold text-gray-700">{nombre}</span> no podrá iniciar sesión una vez desactivado.
+          </p>
+        </div>
+        <div className="flex w-full gap-3">
+          <button
+            onClick={onCancel}
+            disabled={cargando}
+            className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={cargando}
+            className="flex-1 py-3 text-sm font-semibold text-white bg-red-500 shadow-md rounded-2xl hover:bg-red-600 disabled:opacity-50"
+          >
+            {cargando ? "Desactivando..." : "Desactivar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModalPromover({ usuario, onConfirm, onCancel, cargando }) {
+  const nombre = [usuario.firstName, usuario.lastName].filter(Boolean).join(" ") || usuario.username;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
+      <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
+        <button onClick={onCancel} className="absolute text-gray-400 top-4 right-4 hover:text-gray-600">
+          <X size={20} weight="bold" />
+        </button>
+        <div className="flex items-center justify-center w-16 h-16 bg-purple-100 rounded-full">
+          <ShieldCheck size={32} weight="fill" className="text-purple-600" />
+        </div>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <h2 className="text-xl font-bold text-gray-900">¿Convertir en administrador?</h2>
+          <p className="text-sm text-gray-500">
+            <span className="font-semibold text-gray-700">{nombre}</span> tendrá acceso a la plataforma como administrador.
+          </p>
+        </div>
+        <div className="flex w-full gap-3">
+          <button
+            onClick={onCancel}
+            disabled={cargando}
+            className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={cargando}
+            className="flex-1 py-3 text-sm font-semibold text-white bg-purple-600 shadow-md rounded-2xl hover:bg-purple-700 disabled:opacity-50"
+          >
+            {cargando ? "Promoviendo..." : "Confirmar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Usuarios() {
   const navigate = useNavigate();
@@ -30,20 +111,26 @@ function Usuarios() {
   const [mostrarFiltro, setMostrarFiltro] = useState(false);
   const [buscar, setBuscar]               = useState("");
   const [error, setError]                 = useState("");
+  const [pagina, setPagina]               = useState(1);
+  const [modalUsuario, setModalUsuario]   = useState(null);
+  const [desactivando, setDesactivando]   = useState(false);
+  const [modalPromover, setModalPromover] = useState(null);
+
+  useEffect(() => { setPagina(1); }, [buscar, filtro]);
 
   useEffect(() => {
     usuariosApi.getAll()
-      .then((res) => setUsuarios(res.data ?? []))
+      .then((res) => { const d = res.data; setUsuarios(Array.isArray(d) ? d : (d?.content ?? [])); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
 
   const usuariosFiltrados = usuarios.filter((u) => {
     const coincideFiltro =
-      filtro === "Todos"   ? true :
+      filtro === "Todos"    ? u.status === "ACTIVE" :
       filtro === "ACTIVE" || filtro === "INACTIVE"
         ? u.status === filtro
-        : u.role === filtro;
+        : u.role === filtro && u.status === "ACTIVE";
     const nombre = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
     const coincideBusqueda =
       nombre.toLowerCase().includes(buscar.toLowerCase()) ||
@@ -52,156 +139,206 @@ function Usuarios() {
     return coincideFiltro && coincideBusqueda;
   });
 
-  const handleDesactivar = async (u) => {
-    if (!window.confirm(`¿Desactivar a ${u.firstName} ${u.lastName}?`)) return;
+  const totalPaginas  = Math.ceil(usuariosFiltrados.length / POR_PAGINA);
+  const usuariosPagina = usuariosFiltrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+
+  const handleConfirmarDesactivar = async () => {
+    setDesactivando(true);
+    setError("");
     try {
-      await usuariosApi.disable(u.id);
+      await usuariosApi.disable(modalUsuario.id);
       setUsuarios((prev) =>
-        prev.map((x) => x.id === u.id ? { ...x, status: "INACTIVE" } : x)
+        prev.map((x) => x.id === modalUsuario.id ? { ...x, status: "INACTIVE" } : x)
       );
+      setModalUsuario(null);
     } catch (e) {
-      alert(e.message);
+      setError(e.message);
+      setModalUsuario(null);
+    } finally {
+      setDesactivando(false);
     }
   };
 
+  const handleConfirmarPromover = () => {
+    const id = modalPromover.id;
+    setModalPromover(null);
+    navigate(`/usuarios/${id}`, { state: { promoting: true } });
+  };
+
   return (
-    <MainContainer
-      searchValue={buscar}
-      onSearch={setBuscar}
-      sidebarActions={
-        <button
-          onClick={() => navigate("/usuarios/nuevo")}
-          className="flex items-center w-full gap-3 px-3 py-3 text-sm font-semibold text-purple-600 transition-colors rounded-xl hover:bg-purple-50"
-        >
-          <div className="flex items-center justify-center flex-shrink-0 w-6 h-6 bg-purple-600 rounded-full">
-            <Plus size={14} weight="bold" className="text-white" />
-          </div>
-          Nuevo administrador
-        </button>
-      }
-    >
-      <div className="flex flex-col h-full gap-6">
+    <>
+      <MainContainer
+        searchValue={buscar}
+        onSearch={setBuscar}
+        sidebarActions={
+          <button
+            onClick={() => navigate("/usuarios/nuevo")}
+            className="flex items-center w-full gap-3 px-3 py-3 text-sm font-semibold text-purple-600 transition-colors rounded-xl hover:bg-purple-50"
+          >
+            <div className="flex items-center justify-center flex-shrink-0 w-6 h-6 bg-purple-600 rounded-full">
+              <Plus size={14} weight="bold" className="text-white" />
+            </div>
+            Nuevo administrador
+          </button>
+        }
+      >
+        <div className="flex flex-col h-full gap-6">
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <UsersThree size={28} weight="fill" className="text-gray-900" />
-            <h1 className="text-2xl font-bold text-gray-900">Usuarios</h1>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <UsersThree size={28} weight="fill" className="text-gray-900" />
+              <h1 className="text-2xl font-bold text-gray-900">Usuarios</h1>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <button
+                  onClick={() => setMostrarFiltro(!mostrarFiltro)}
+                  className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-gray-700 transition-colors bg-white border border-gray-300 shadow-sm rounded-xl hover:bg-gray-50"
+                >
+                  <FunnelSimple size={16} weight="bold" />
+                  {filtro === "Todos" ? "Filtrar" : FILTRO_OPCIONES.find(f => f.valor === filtro)?.label}
+                </button>
+                {mostrarFiltro && (
+                  <div className="absolute right-0 z-10 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg w-44 rounded-xl">
+                    {FILTRO_OPCIONES.map(({ valor, label }) => (
+                      <button
+                        key={valor}
+                        onClick={() => { setFiltro(valor); setMostrarFiltro(false); }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-gray-50
+                          ${filtro === valor ? "font-semibold text-purple-600 bg-purple-50" : "text-gray-700"}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <button
-                onClick={() => setMostrarFiltro(!mostrarFiltro)}
-                className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-gray-700 transition-colors bg-white border border-gray-300 shadow-sm rounded-xl hover:bg-gray-50"
-              >
-                <FunnelSimple size={16} weight="bold" />
-                {filtro === "Todos" ? "Filtrar" : FILTRO_OPCIONES.find(f => f.valor === filtro)?.label}
-              </button>
-              {mostrarFiltro && (
-                <div className="absolute right-0 z-10 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg w-44 rounded-xl">
-                  {FILTRO_OPCIONES.map(({ valor, label }) => (
-                    <button
-                      key={valor}
-                      onClick={() => { setFiltro(valor); setMostrarFiltro(false); }}
-                      className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-gray-50
-                        ${filtro === valor ? "font-semibold text-purple-600 bg-purple-50" : "text-gray-700"}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+          {error && (
+            <div className="px-4 py-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl">
+              {error}
+            </div>
+          )}
+
+          <div className="flex flex-col flex-1 overflow-hidden bg-white shadow-sm rounded-2xl">
+            <table className="w-full text-sm">
+              <thead className="border-b-2 border-gray-200">
+                <tr>
+                  <th className="px-6 py-4 text-base font-bold text-left text-gray-800">ID</th>
+                  <th className="px-6 py-4 text-base font-bold text-left text-gray-800">Nombre</th>
+                  <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Rol</th>
+                  <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Estado</th>
+                  <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Acciones</th>
+                </tr>
+              </thead>
+            </table>
+
+            <div className="overflow-y-auto flex-1 max-h-[calc(100vh-280px)]">
+              {loading ? (
+                <div className="flex items-center justify-center py-16">
+                  <span className="text-sm text-gray-400">Cargando usuarios...</span>
                 </div>
+              ) : (
+                <table className="w-full text-sm">
+                  <tbody>
+                    {usuariosPagina.length > 0 ? (
+                      usuariosPagina.map((u, i) => (
+                        <tr
+                          key={u.id}
+                          onClick={() => navigate(`/usuarios/${u.id}`)}
+                          className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+                        >
+                          <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
+                          <td className="px-6 py-3">
+                            <p className="font-medium text-gray-800">
+                              {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.username}
+                            </p>
+                            <p className="text-xs text-gray-400">{u.username}</p>
+                          </td>
+                          <td className="px-6 py-3 text-center">
+                            <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ROLE_BADGE[u.role] ?? "bg-gray-100 text-gray-600"}`}>
+                              {ROLE_LABEL[u.role] ?? u.role}
+                            </span>
+                          </td>
+                          <td className="px-6 py-3 text-center">
+                            <span className={`inline-block px-4 py-1 rounded-full text-xs font-semibold ${STATUS_BADGE[u.status] ?? "bg-gray-200 text-gray-700"}`}>
+                              {STATUS_LABEL[u.status] ?? u.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-3 text-center">
+                            <div className="flex items-center justify-center gap-3">
+                              <button
+                                onClick={(e) => { e.stopPropagation(); navigate(`/usuarios/${u.id}`); }}
+                                className="text-gray-700 transition-colors hover:text-purple-600"
+                                title="Ver detalle"
+                              >
+                                <Eye size={22} weight="fill" />
+                              </button>
+                              {u.status === "ACTIVE" && u.role === "CITIZEN" && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setModalPromover(u); }}
+                                  className="text-gray-700 transition-colors hover:text-purple-600"
+                                  title="Convertir en administrador"
+                                >
+                                  <ShieldCheck size={22} weight="fill" />
+                                </button>
+                              )}
+                              {u.status === "ACTIVE" && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setModalUsuario(u); }}
+                                  className="text-gray-700 transition-colors hover:text-red-500"
+                                  title="Desactivar"
+                                >
+                                  <UserMinus size={22} weight="fill" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="px-6 py-10 text-sm text-center text-gray-400">
+                          No se encontraron usuarios
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               )}
+            </div>
+
+            <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100">
+              <span className="text-xs text-gray-400">
+                {usuariosFiltrados.length} usuario{usuariosFiltrados.length !== 1 ? "s" : ""} encontrado{usuariosFiltrados.length !== 1 ? "s" : ""}
+              </span>
+              <Paginacion pagina={pagina} totalPaginas={totalPaginas} onChange={setPagina} />
             </div>
           </div>
         </div>
+      </MainContainer>
 
-        {error && (
-          <div className="px-4 py-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl">
-            Error al cargar usuarios: {error}
-          </div>
-        )}
+      {modalUsuario && (
+        <ModalConfirmar
+          usuario={modalUsuario}
+          onConfirm={handleConfirmarDesactivar}
+          onCancel={() => setModalUsuario(null)}
+          cargando={desactivando}
+        />
+      )}
 
-        <div className="flex flex-col flex-1 overflow-hidden bg-white shadow-sm rounded-2xl">
-          <table className="w-full text-sm">
-            <thead className="border-b-2 border-gray-200">
-              <tr>
-                <th className="px-6 py-4 text-base font-bold text-left text-gray-800">ID</th>
-                <th className="px-6 py-4 text-base font-bold text-left text-gray-800">Nombre</th>
-                <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Rol</th>
-                <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Estado</th>
-                <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Acciones</th>
-              </tr>
-            </thead>
-          </table>
-
-          <div className="overflow-y-auto flex-1 max-h-[calc(100vh-280px)]">
-            {loading ? (
-              <div className="flex items-center justify-center py-16">
-                <span className="text-sm text-gray-400">Cargando usuarios...</span>
-              </div>
-            ) : (
-              <table className="w-full text-sm">
-                <tbody>
-                  {usuariosFiltrados.length > 0 ? (
-                    usuariosFiltrados.map((u) => (
-                      <tr key={u.id} className="transition-colors border-b border-gray-100 hover:bg-gray-50">
-                        <td className="w-20 px-6 py-3 text-gray-500">{u.id}</td>
-                        <td className="px-6 py-3">
-                          <p className="font-medium text-gray-800">
-                            {u.firstName} {u.lastName}
-                          </p>
-                          <p className="text-xs text-gray-400">{u.username}</p>
-                        </td>
-                        <td className="px-6 py-3 text-center">
-                          <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ROLE_BADGE[u.role] ?? "bg-gray-100 text-gray-600"}`}>
-                            {ROLE_LABEL[u.role] ?? u.role}
-                          </span>
-                        </td>
-                        <td className="px-6 py-3 text-center">
-                          <span className={`inline-block px-4 py-1 rounded-full text-xs font-semibold ${STATUS_BADGE[u.status] ?? "bg-gray-200 text-gray-700"}`}>
-                            {STATUS_LABEL[u.status] ?? u.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-3 text-center">
-                          <div className="flex items-center justify-center gap-3">
-                            <button
-                              onClick={() => navigate(`/usuarios/${u.id}`)}
-                              className="text-gray-700 transition-colors hover:text-purple-600"
-                              title="Ver detalle"
-                            >
-                              <Eye size={22} weight="fill" />
-                            </button>
-                            {u.status === "ACTIVE" && (
-                              <button
-                                onClick={() => handleDesactivar(u)}
-                                className="text-gray-700 transition-colors hover:text-red-500"
-                                title="Desactivar"
-                              >
-                                <UserMinus size={22} weight="fill" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={5} className="px-6 py-10 text-sm text-center text-gray-400">
-                        No se encontraron usuarios
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          <div className="px-6 py-3 text-xs text-gray-400 border-t border-gray-100">
-            {usuariosFiltrados.length} usuario{usuariosFiltrados.length !== 1 ? "s" : ""} encontrado{usuariosFiltrados.length !== 1 ? "s" : ""}
-          </div>
-        </div>
-      </div>
-    </MainContainer>
+      {modalPromover && (
+        <ModalPromover
+          usuario={modalPromover}
+          onConfirm={handleConfirmarPromover}
+          onCancel={() => setModalPromover(null)}
+          cargando={false}
+        />
+      )}
+    </>
   );
 }
 

@@ -18,7 +18,10 @@ const STATUS_BADGE = {
   REJECTED:     "bg-red-500 text-white",
 };
 
+import { useNavigate } from "react-router-dom";
+
 function TablaReportes({ reports = [], loading }) {
+  const navigate = useNavigate();
   return (
     <div className="flex flex-col h-full p-6 bg-white shadow-sm rounded-2xl">
       <h2 className="flex-shrink-0 mb-4 text-xl font-bold text-gray-900">
@@ -51,7 +54,8 @@ function TablaReportes({ reports = [], loading }) {
                 {reports.map((r) => (
                   <tr
                     key={r.id}
-                    className="transition-colors border-b border-gray-100 hover:bg-gray-50"
+                    onClick={() => navigate(`/reportes/${r.id}`)}
+                    className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                   >
                     <td className="px-4 py-2 text-gray-500">{r.id}</td>
                     <td className="px-4 py-2 text-gray-800">{r.title}</td>

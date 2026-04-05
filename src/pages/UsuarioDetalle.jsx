@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import {
   ArrowLeft, UsersThree, Plus, X, SquaresFour, Warning,
   UsersThree as UsersIcon, EnvelopeSimpleOpen,
 } from "@phosphor-icons/react";
 import { usuariosApi } from "../api/usuarios";
+import { modulosApi } from "../api/modulos";
 
 const ROLE_LABEL  = { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", CITIZEN: "Ciudadano" };
 const ROLE_BADGE  = {
@@ -16,41 +17,60 @@ const ROLE_BADGE  = {
 const STATUS_LABEL = { ACTIVE: "Activo", INACTIVE: "Inactivo" };
 const STATUS_BADGE = { ACTIVE: "bg-green-500 text-white", INACTIVE: "bg-red-400 text-white" };
 
-// Módulos del sistema. Los IDs deben coincidir con los de la BD.
-// Si los permisos no se guardan correctamente, consulta el administrador de BD.
-const MODULOS = [
-  { id: 1, label: "Dashboard",      icono: SquaresFour },
-  { id: 2, label: "Reportes",       icono: Warning },
-  { id: 3, label: "Cuadrillas",     icono: UsersIcon },
-  { id: 4, label: "Notificaciones", icono: EnvelopeSimpleOpen },
-  { id: 5, label: "Usuarios",       icono: UsersThree },
-];
+const ICON_MAP = {
+  asignaciones:   SquaresFour,
+  reportes:       Warning,
+  cuadrillas:     UsersIcon,
+  notificaciones: EnvelopeSimpleOpen,
+  usuarios:       UsersThree,
+};
+
+function iconoPorNombre(name = "") {
+  const key = name.toLowerCase();
+  return Object.entries(ICON_MAP).find(([k]) => key.includes(k))?.[1] ?? SquaresFour;
+}
 
 function UsuarioDetalle() {
-  const navigate = useNavigate();
-  const { id }   = useParams();
+  const navigate  = useNavigate();
+  const location  = useLocation();
+  const { id }    = useParams();
+  const promoting = location.state?.promoting ?? false;
 
-  const [usuario, setUsuario]       = useState(null);
-  const [loading, setLoading]       = useState(true);
-  const [error, setError]           = useState("");
-  const [modulosIds, setModulosIds] = useState([]);
-  const [modulosOrig, setModulosOrig] = useState([]);
-  const [guardando, setGuardando]   = useState(false);
-  const [msgOk, setMsgOk]           = useState("");
+  const [usuario, setUsuario]               = useState(null);
+  const [loading, setLoading]               = useState(true);
+  const [error, setError]                   = useState("");
+  const [modulosDisponibles, setModulosDisponibles] = useState([]);
+  const [modulosIds, setModulosIds]         = useState([]);
+  const [modulosOrig, setModulosOrig]       = useState([]);
+  const [guardando, setGuardando]           = useState(false);
+  const [msgOk, setMsgOk]                   = useState("");
 
   useEffect(() => {
-    usuariosApi.getById(id)
-      .then((res) => {
-        setUsuario(res.data);
-        // AdminUserResponse no incluye moduleIds — se inicializa vacío
-        setModulosIds([]);
-        setModulosOrig([]);
+    Promise.all([usuariosApi.getById(id), modulosApi.getAll()])
+      .then(([usuarioRes, todosRes]) => {
+        const usuario = usuarioRes.data;
+        setUsuario(usuario);
+
+        const disponibles = (todosRes.data ?? []).map((m) => ({
+          id: String(m.id),
+          label: m.name,
+          icono: iconoPorNombre(m.name),
+        }));
+        setModulosDisponibles(disponibles);
+
+        return modulosApi.getByUser(usuario.username);
+      })
+      .then((userModulosRes) => {
+        const raw = userModulosRes.data ?? [];
+        const ids = raw.map((m) => String(typeof m === "object" ? m.id : m)).filter(Boolean);
+        setModulosIds(ids);
+        setModulosOrig(ids);
       })
       .catch(() => setError("No se pudo cargar el usuario"))
       .finally(() => setLoading(false));
   }, [id]);
 
-  const esAdmin = usuario?.role === "ADMIN" || usuario?.role === "SUPER_ADMIN";
+  const esAdmin = promoting || usuario?.role === "ADMIN" || usuario?.role === "SUPER_ADMIN";
   const hayCambios =
     JSON.stringify([...modulosIds].sort()) !== JSON.stringify([...modulosOrig].sort());
 
@@ -64,9 +84,9 @@ function UsuarioDetalle() {
     setGuardando(true);
     setError("");
     try {
-      await usuariosApi.updatePermissions(usuario.id, modulosIds);
+      await usuariosApi.updatePermissions(usuario.id, modulosIds.map(Number));
       setModulosOrig([...modulosIds]);
-      setMsgOk("Permisos actualizados");
+      setMsgOk(promoting ? "Usuario promovido a administrador" : "Permisos actualizados");
       setTimeout(() => setMsgOk(""), 3000);
     } catch (e) {
       setError(e.message);
@@ -174,7 +194,7 @@ function UsuarioDetalle() {
                 <label className="text-sm font-semibold text-gray-700">Módulos con acceso</label>
 
                 <div className="flex flex-col gap-2">
-                  {MODULOS.map(({ id: mid, label, icono: Icono }) => {
+                  {modulosDisponibles.map(({ id: mid, label, icono: Icono }) => {
                     const activo = modulosIds.includes(mid);
                     return (
                       <button

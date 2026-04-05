@@ -6,15 +6,21 @@ import {
   UsersThree as UsersIcon, EnvelopeSimpleOpen, X,
 } from "@phosphor-icons/react";
 import { usuariosApi } from "../api/usuarios";
+import { modulosApi } from "../api/modulos";
+import { MUNICIPIOS_MORELOS } from "../constants/municipios";
 
-// IDs de módulos en la BD (deben coincidir con los registros de AdminPermission)
-const MODULOS = [
-  { id: 1, label: "Dashboard",      icono: SquaresFour },
-  { id: 2, label: "Reportes",       icono: Warning },
-  { id: 3, label: "Cuadrillas",     icono: UsersIcon },
-  { id: 4, label: "Notificaciones", icono: EnvelopeSimpleOpen },
-  { id: 5, label: "Usuarios",       icono: UsersThree },
-];
+const ICON_MAP = {
+  dashboard:       SquaresFour,
+  reportes:        Warning,
+  cuadrillas:      UsersIcon,
+  notificaciones:  EnvelopeSimpleOpen,
+  usuarios:        UsersThree,
+};
+
+function iconoPorNombre(name = "") {
+  const key = name.toLowerCase();
+  return Object.entries(ICON_MAP).find(([k]) => key.includes(k))?.[1] ?? SquaresFour;
+}
 
 function ConfirmModal({ mensaje, onConfirm, onCancel }) {
   return (
@@ -54,13 +60,27 @@ function RegistrarAdmin() {
   const [password, setPassword]     = useState("");
   const [municipality, setMunicipality] = useState("");
   const [showPass, setShowPass]     = useState(false);
-  const [modulos, setModulos]       = useState([]);
+  const [modulos, setModulos]               = useState([]);
+  const [modulosDisponibles, setModulosDisponibles] = useState([]);
   const [error, setError]           = useState("");
   const [guardando, setGuardando]   = useState(false);
   const [modalSalir, setModalSalir] = useState(false);
   const [pendingNav, setPendingNav] = useState(null);
 
   const hayCambios = !!(firstName || lastName || username || email || password || municipality || modulos.length > 0);
+
+  useEffect(() => {
+    modulosApi.getAll()
+      .then((res) => {
+        const lista = (res?.data ?? []).map((m) => ({
+          id: m.id,
+          label: m.name,
+          icono: iconoPorNombre(m.name),
+        }));
+        setModulosDisponibles(lista);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const handleBeforeUnload = (e) => { if (hayCambios) e.preventDefault(); };
@@ -112,20 +132,25 @@ function RegistrarAdmin() {
       <MainContainer>
         <div className="flex flex-col gap-6">
           <div className="flex items-center gap-3">
-            <button onClick={() => navegarSeguro("/usuarios")} className="text-gray-700 transition-colors hover:text-gray-900">
+            <button onClick={() => navegarSeguro("/usuarios")} disabled={guardando} className="text-gray-700 transition-colors hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed">
               <ArrowLeft size={26} weight="bold" />
             </button>
             <UsersThree size={26} weight="fill" className="text-gray-900" />
             <h1 className="text-2xl font-bold text-gray-900">Registrar administrador</h1>
           </div>
 
-          <div className="flex flex-col w-full gap-6 p-8 bg-white shadow-sm rounded-2xl">
+          <div className="relative flex flex-col w-full gap-6 p-8 bg-white shadow-sm rounded-2xl">
+            {guardando && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/70 backdrop-blur-sm rounded-2xl">
+                <div className="w-10 h-10 border-4 border-purple-300 border-t-purple-600 rounded-full animate-spin" />
+                <p className="text-sm font-semibold text-purple-700">Registrando administrador...</p>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {[
-                { label: "Nombre *",    value: firstName,    set: setFirstName,    placeholder: "Nombre" },
-                { label: "Apellido *",  value: lastName,     set: setLastName,     placeholder: "Apellido" },
-                { label: "Usuario *",   value: username,     set: setUsername,     placeholder: "nombre_usuario" },
-                { label: "Municipio *", value: municipality, set: setMunicipality, placeholder: "Ej. Cuernavaca" },
+                { label: "Nombre *",   value: firstName, set: setFirstName, placeholder: "Nombre" },
+                { label: "Apellido *", value: lastName,  set: setLastName,  placeholder: "Apellido" },
+                { label: "Usuario *",  value: username,  set: setUsername,  placeholder: "nombre_usuario" },
               ].map(({ label, value, set, placeholder }) => (
                 <div key={label} className="flex flex-col gap-2">
                   <label className="text-sm font-semibold text-gray-700">{label}</label>
@@ -138,6 +163,20 @@ function RegistrarAdmin() {
                   />
                 </div>
               ))}
+
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-semibold text-gray-700">Municipio *</label>
+                <select
+                  value={municipality}
+                  onChange={(e) => setMunicipality(e.target.value)}
+                  className="w-full px-5 py-3 text-sm text-gray-700 border-2 border-purple-300 rounded-full focus:outline-none focus:border-purple-500 bg-white appearance-none cursor-pointer"
+                >
+                  <option value="">Selecciona un municipio</option>
+                  {MUNICIPIOS_MORELOS.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -170,7 +209,7 @@ function RegistrarAdmin() {
             <div className="flex flex-col gap-3">
               <label className="text-sm font-semibold text-gray-700">Módulos con acceso *</label>
               <div className="flex flex-col gap-2">
-                {MODULOS.map(({ id, label, icono: Icono }) => {
+                {modulosDisponibles.map(({ id, label, icono: Icono }) => {
                   const activo = modulos.includes(id);
                   return (
                     <button
@@ -203,7 +242,8 @@ function RegistrarAdmin() {
               <button
                 type="button"
                 onClick={() => navegarSeguro("/usuarios")}
-                className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-full hover:bg-gray-50"
+                disabled={guardando}
+                className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-full hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Cancelar
               </button>

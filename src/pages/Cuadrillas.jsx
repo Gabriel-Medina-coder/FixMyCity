@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
+import Paginacion from "../Components/Paginacion";
 import { UsersThree, Eye, Pencil, FunnelSimple, Plus } from "@phosphor-icons/react";
 import { cuadrillasApi } from "../api/cuadrillas";
+
+const POR_PAGINA = 10;
 
 const STATUS_LABEL = { ACTIVE: "Activo", INACTIVE: "Inactivo", PAUSED: "Pausado" };
 const STATUS_BADGE = {
@@ -25,11 +28,14 @@ function Cuadrillas() {
   const [buscar, setBuscar] = useState("");
   const [filtro, setFiltro] = useState("Todos");
   const [mostrarFiltro, setMostrarFiltro] = useState(false);
+  const [pagina, setPagina] = useState(1);
+
+  useEffect(() => { setPagina(1); }, [buscar, filtro]);
 
   useEffect(() => {
     cuadrillasApi
       .getAll()
-      .then((res) => setCuadrillas(res.data ?? []))
+      .then((res) => { const d = res.data; setCuadrillas(Array.isArray(d) ? d : (d?.content ?? [])); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -41,6 +47,9 @@ function Cuadrillas() {
       String(c.id).includes(buscar);
     return coincideEstado && coincideBusqueda;
   });
+
+  const totalPaginas = Math.ceil(filtradas.length / POR_PAGINA);
+  const filtradasPagina = filtradas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
   const sidebarActions = (
     <button
@@ -109,10 +118,14 @@ function Cuadrillas() {
             ) : (
               <table className="w-full text-sm">
                 <tbody>
-                  {filtradas.length > 0 ? (
-                    filtradas.map((c) => (
-                      <tr key={c.id} className="transition-colors border-b border-gray-100 hover:bg-gray-50">
-                        <td className="w-20 px-6 py-3 text-gray-500">{c.id}</td>
+                  {filtradasPagina.length > 0 ? (
+                    filtradasPagina.map((c, i) => (
+                      <tr
+                        key={c.id}
+                        onClick={() => navigate(`/cuadrillas/${c.id}`)}
+                        className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+                      >
+                        <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
                         <td className="px-6 py-3 text-gray-800">{c.name}</td>
                         <td className="px-6 py-3 text-center">
                           <span className={`inline-block px-4 py-1 rounded-full text-xs font-semibold ${STATUS_BADGE[c.status] ?? "bg-gray-200 text-gray-700"}`}>
@@ -122,14 +135,14 @@ function Cuadrillas() {
                         <td className="px-6 py-3 text-center">
                           <div className="flex items-center justify-center gap-3">
                             <button
-                              onClick={() => navigate(`/cuadrillas/${c.id}`)}
+                              onClick={(e) => { e.stopPropagation(); navigate(`/cuadrillas/${c.id}`); }}
                               className="text-gray-700 transition-colors hover:text-purple-600"
                               title="Ver"
                             >
                               <Eye size={22} weight="fill" />
                             </button>
                             <button
-                              onClick={() => navigate(`/cuadrillas/${c.id}/editar`)}
+                              onClick={(e) => { e.stopPropagation(); navigate(`/cuadrillas/${c.id}/editar`); }}
                               className="text-gray-700 transition-colors hover:text-blue-500"
                               title="Editar"
                             >
@@ -151,8 +164,11 @@ function Cuadrillas() {
             )}
           </div>
 
-          <div className="px-6 py-3 text-xs text-gray-400 border-t border-gray-100">
-            {filtradas.length} cuadrilla{filtradas.length !== 1 ? "s" : ""} encontrada{filtradas.length !== 1 ? "s" : ""}
+          <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100">
+            <span className="text-xs text-gray-400">
+              {filtradas.length} cuadrilla{filtradas.length !== 1 ? "s" : ""} encontrada{filtradas.length !== 1 ? "s" : ""}
+            </span>
+            <Paginacion pagina={pagina} totalPaginas={totalPaginas} onChange={setPagina} />
           </div>
         </div>
       </div>

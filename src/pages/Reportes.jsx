@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
 import MainContainer from "../Components/MainContainer";
+import Paginacion from "../Components/Paginacion";
 import { Warning, Eye, FunnelSimple } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { reportesApi } from "../api/reportes";
+
+const POR_PAGINA = 10;
 
 const STATUS_LABEL = {
   REGISTERED:   "Registrado",
@@ -43,11 +46,14 @@ function Reportes() {
   const [filtro, setFiltro] = useState("Todos");
 
   const [mostrarFiltro, setMostrarFiltro] = useState(false);
+  const [pagina, setPagina] = useState(1);
+
+  useEffect(() => { setPagina(1); }, [buscar, filtro]);
 
   useEffect(() => {
     reportesApi
       .getAll()
-      .then((res) => setReportes(res.data ?? []))
+      .then((res) => { const d = res.data; setReportes(Array.isArray(d) ? d : (d?.content ?? [])); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -58,6 +64,9 @@ function Reportes() {
     const coincideEstado = filtro === "Todos" || r.status === filtro;
     return coincideBusqueda && coincideEstado;
   });
+
+  const totalPaginas = Math.ceil(reportesFiltrados.length / POR_PAGINA);
+  const reportesPagina = reportesFiltrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
   return (
     <MainContainer searchValue={buscar} onSearch={setBuscar}>
@@ -117,13 +126,14 @@ function Reportes() {
             ) : (
               <table className="w-full text-sm">
                 <tbody>
-                  {reportesFiltrados.length > 0 ? (
-                    reportesFiltrados.map((r) => (
+                  {reportesPagina.length > 0 ? (
+                    reportesPagina.map((r, i) => (
                       <tr
                         key={r.id}
-                        className="transition-colors border-b border-gray-100 hover:bg-gray-50"
+                        onClick={() => navigate(`/reportes/${r.id}`)}
+                        className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                       >
-                        <td className="w-20 px-6 py-3 text-gray-500">{r.id}</td>
+                        <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
                         <td className="px-6 py-3 text-gray-800">{r.title}</td>
                         <td className="px-6 py-3 text-center">
                           <span
@@ -136,7 +146,7 @@ function Reportes() {
                         </td>
                         <td className="px-6 py-3 text-center">
                           <button
-                            onClick={() => navigate(`/reportes/${r.id}`)}
+                            onClick={(e) => { e.stopPropagation(); navigate(`/reportes/${r.id}`); }}
                             className="text-gray-700 transition-colors hover:text-purple-600"
                             title="Ver detalle"
                           >
@@ -157,10 +167,11 @@ function Reportes() {
             )}
           </div>
 
-          <div className="px-6 py-3 text-xs text-gray-400 border-t border-gray-100">
-            {reportesFiltrados.length} reporte
-            {reportesFiltrados.length !== 1 ? "s" : ""} encontrado
-            {reportesFiltrados.length !== 1 ? "s" : ""}
+          <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100">
+            <span className="text-xs text-gray-400">
+              {reportesFiltrados.length} reporte{reportesFiltrados.length !== 1 ? "s" : ""} encontrado{reportesFiltrados.length !== 1 ? "s" : ""}
+            </span>
+            <Paginacion pagina={pagina} totalPaginas={totalPaginas} onChange={setPagina} />
           </div>
         </div>
       </div>

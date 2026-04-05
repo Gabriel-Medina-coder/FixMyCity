@@ -10,9 +10,12 @@ import {
   Clock,
   MonitorPlay,
   PlusCircle,
+  FilePdf,
 } from "@phosphor-icons/react";
+import { jsPDF } from "jspdf";
 import { reportesApi } from "../api/reportes";
 import { api } from "../api/client";
+import logoFMC from "../assets/fixMycityPositivo.png";
 
 const STATUS_LABEL = {
   REGISTERED:   "Registrado",
@@ -57,6 +60,174 @@ function formatHora(isoString) {
   return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) + " hrs";
 }
 
+const STATUS_COLOR_RGB = {
+  REGISTERED:   [96,  165, 250],
+  PENDING_VOTE: [192, 132, 252],
+  ACCEPTED:     [250, 204,  21],
+  ON_THE_WAY:   [ 56, 189, 248],
+  IN_PROGRESS:  [251, 146,  60],
+  CLOSED:       [ 34, 197,  94],
+  REJECTED:     [239,  68,  68],
+};
+
+async function urlToBase64(url) {
+  const res = await fetch(url);
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function generarPDF(reporte) {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const W = doc.internal.pageSize.getWidth();
+  const PH = doc.internal.pageSize.getHeight();
+  const PURPLE    = [161,  77, 160];
+  const GRAY_900  = [ 17,  24,  39];
+  const GRAY_700  = [ 55,  65,  81];
+  const GRAY_400  = [156, 163, 175];
+  const GRAY_200  = [229, 231, 235];
+
+  // ── Header ──────────────────────────────────────────────
+  doc.setFillColor(...PURPLE);
+  doc.rect(0, 0, W, 72, "F");
+
+  try {
+    const logoB64 = await urlToBase64(logoFMC);
+    doc.addImage(logoB64, "PNG", 24, 11, 110, 50);
+  } catch { /* sin logo */ }
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(17);
+  doc.setTextColor(255, 255, 255);
+  doc.text("Reporte de Incidencia", W - 24, 45, { align: "right" });
+
+  let y = 100;
+
+  // ── Título + badge ───────────────────────────────────────
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(15);
+  doc.setTextColor(...GRAY_900);
+  const titleLines = doc.splitTextToSize(reporte.title ?? "Sin título", W - 160);
+  doc.text(titleLines, 30, y);
+
+  const statusColor = STATUS_COLOR_RGB[reporte.status] ?? GRAY_400;
+  const statusLabel = STATUS_LABEL[reporte.status] ?? reporte.status;
+  const badgeW = 90;
+  doc.setFillColor(...statusColor);
+  doc.roundedRect(W - 30 - badgeW, y - 14, badgeW, 22, 8, 8, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(255, 255, 255);
+  doc.text(statusLabel, W - 30 - badgeW / 2, y, { align: "center" });
+
+  y += titleLines.length * 18 + 10;
+
+  // ── Línea divisoria ──────────────────────────────────────
+  doc.setDrawColor(...GRAY_200);
+  doc.setLineWidth(1);
+  doc.line(30, y, W - 30, y);
+  y += 22;
+
+  // ── Campos de datos ──────────────────────────────────────
+  const campos = [
+    { label: "ID",         value: String(reporte.id ?? "-") },
+    { label: "Dirección",  value: reporte.address ?? "-" },
+    { label: "Municipio",  value: reporte.municipality ?? "-" },
+    { label: "Cuadrilla",  value: reporte.squad?.name ?? "Sin asignar" },
+    { label: "Fecha",      value: formatFecha(reporte.createdAt) },
+    { label: "Hora",       value: formatHora(reporte.createdAt) },
+  ];
+
+  for (const campo of campos) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(...GRAY_700);
+    doc.text(campo.label.toUpperCase(), 30, y);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    doc.setTextColor(...GRAY_900);
+    const valLines = doc.splitTextToSize(campo.value, W - 175);
+    doc.text(valLines, 150, y);
+
+    doc.setDrawColor(...GRAY_200);
+    doc.line(30, y + 8, W - 30, y + 8);
+    y += Math.max(valLines.length * 14, 14) + 14;
+  }
+
+  y += 8;
+
+  // ── Descripción ──────────────────────────────────────────
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.setTextColor(...GRAY_700);
+  doc.text("Descripción", 30, y);
+  y += 16;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(...GRAY_900);
+  const descLines = doc.splitTextToSize(reporte.description ?? "Sin descripción", W - 60);
+  doc.text(descLines, 30, y);
+  y += descLines.length * 13 + 24;
+
+  // ── Fotos ────────────────────────────────────────────────
+  const fotos = (reporte.photos ?? []).filter((f) => f?.filePath);
+  if (fotos.length > 0) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...GRAY_700);
+    doc.text("Fotos", 30, y);
+    y += 16;
+
+    const cantidad = Math.min(fotos.length, 3);
+    const gap = 10;
+    const imgW = (W - 60 - gap * (cantidad - 1)) / cantidad;
+    const imgH = imgW * 0.75;
+
+    if (y + imgH > PH - 40) {
+      doc.addPage();
+      y = 40;
+    }
+
+    const results = await Promise.allSettled(
+      fotos.slice(0, 3).map((f) => urlToBase64(f.filePath))
+    );
+
+    let x = 30;
+    for (const result of results) {
+      if (result.status === "fulfilled") {
+        doc.addImage(result.value, "JPEG", x, y, imgW, imgH);
+      } else {
+        doc.setFillColor(...GRAY_200);
+        doc.roundedRect(x, y, imgW, imgH, 6, 6, "F");
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(...GRAY_400);
+        doc.text("Sin imagen", x + imgW / 2, y + imgH / 2, { align: "center" });
+      }
+      x += imgW + gap;
+    }
+    y += imgH + 16;
+  }
+
+  // ── Footer ───────────────────────────────────────────────
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...GRAY_400);
+  const fechaGen = new Date().toLocaleDateString("es-MX", {
+    day: "2-digit", month: "2-digit", year: "numeric",
+  });
+  doc.text(`Generado el ${fechaGen}`, 30, PH - 20);
+  doc.text("FixMyCity", W - 30, PH - 20, { align: "right" });
+
+  doc.save(`reporte-${reporte.id}.pdf`);
+}
+
 function ReporteDetalle() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -65,6 +236,7 @@ function ReporteDetalle() {
   const [squads, setSquads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [asignando, setAsignando] = useState(false);
+  const [generandoPDF, setGenerandoPDF] = useState(false);
   const [modalCuadrilla, setModalCuadrilla] = useState(false);
   const [error, setError] = useState("");
 
@@ -75,7 +247,7 @@ function ReporteDetalle() {
     ])
       .then(([reporteRes, squadsRes]) => {
         setReporte(reporteRes.data);
-        setSquads(squadsRes.data ?? []);
+        const sd = squadsRes.data; setSquads(Array.isArray(sd) ? sd : (sd?.content ?? []));
       })
       .catch(() => setError("No se pudo cargar el reporte"))
       .finally(() => setLoading(false));
@@ -118,7 +290,7 @@ function ReporteDetalle() {
     );
   }
 
-  const puedeAsignar = reporte.status === "REGISTERED";
+  const puedeAsignar = reporte.status === "REGISTERED" || reporte.status === "PENDING_VOTE";
   const fotos = reporte.photos ?? [];
   const fotosParaMostrar = fotos.length > 0 ? fotos : [null, null, null];
 
@@ -137,13 +309,27 @@ function ReporteDetalle() {
             <h1 className="text-xl font-bold text-gray-900">{reporte.title}</h1>
           </div>
 
-          <span
-            className={`px-5 py-2 rounded-full text-sm font-bold ${
-              STATUS_BADGE[reporte.status] ?? "bg-gray-200 text-gray-700"
-            }`}
-          >
-            {asignando ? "Asignando..." : STATUS_LABEL[reporte.status] ?? reporte.status}
-          </span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={async () => {
+                setGenerandoPDF(true);
+                try { await generarPDF(reporte); } finally { setGenerandoPDF(false); }
+              }}
+              disabled={generandoPDF}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white transition-colors rounded-xl bg-[#A14DA0] hover:bg-[#7E1F86] disabled:opacity-60"
+            >
+              <FilePdf size={18} weight="fill" />
+              {generandoPDF ? "Generando..." : "Descargar PDF"}
+            </button>
+
+            <span
+              className={`px-5 py-2 rounded-full text-sm font-bold ${
+                STATUS_BADGE[reporte.status] ?? "bg-gray-200 text-gray-700"
+              }`}
+            >
+              {asignando ? "Asignando..." : STATUS_LABEL[reporte.status] ?? reporte.status}
+            </span>
+          </div>
         </div>
 
         {/* Fotos */}

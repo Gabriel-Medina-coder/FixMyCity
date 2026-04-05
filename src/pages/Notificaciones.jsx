@@ -1,10 +1,22 @@
 import { useState, useEffect } from "react";
 import MainContainer from "../Components/MainContainer";
+import Paginacion from "../Components/Paginacion";
+import { useAuth } from "../context/AuthContext";
 import {
   EnvelopeSimpleOpen, FunnelSimple, Bell,
-  UserSwitch, Warning, Wrench, CheckCircle, Info, Checks,
+  UserSwitch, Warning, Wrench, CheckCircle, Info, Checks, Check,
 } from "@phosphor-icons/react";
 import { notificacionesApi } from "../api/notificaciones";
+import { aplicacionesApi } from "../api/aplicaciones";
+
+const POR_PAGINA = 10;
+
+// Tipos de notificación agrupados por módulo
+const TIPOS_POR_MODULO = {
+  Reportes:    ["REPORT_ASSIGNED", "STATUS_CHANGED", "REPORT_REJECTED", "DUPLICATE_REPORT"],
+  Cuadrillas:  ["APPLICATION_RESOLVED", "LEADER_APPLICATION", "NEW_VOLUNTEER", "LEADER_LEFT"],
+  Asignaciones:["REPORT_ASSIGNED"],
+};
 
 const TYPE_ICON = {
   REPORT_ASSIGNED:      Warning,
@@ -17,47 +29,86 @@ const TYPE_ICON = {
   DUPLICATE_REPORT:     Info,
 };
 
+const TYPE_COLOR = {
+  REPORT_ASSIGNED:      "bg-yellow-500",
+  STATUS_CHANGED:       "bg-blue-500",
+  REPORT_REJECTED:      "bg-red-500",
+  APPLICATION_RESOLVED: "bg-green-500",
+  LEADER_APPLICATION:   "bg-purple-600",
+  NEW_VOLUNTEER:        "bg-purple-600",
+  LEADER_LEFT:          "bg-gray-500",
+  DUPLICATE_REPORT:     "bg-sky-500",
+};
+
+const ACTION_TYPES = new Set(["NEW_VOLUNTEER", "LEADER_APPLICATION"]);
+
 const filtroOpciones = ["Todas", "No leídas", "Leídas"];
 
-function formatHora(isoString) {
+function formatFecha(isoString) {
   if (!isoString) return "";
   const d = new Date(isoString);
-  return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  const hoy = new Date();
+  const esHoy =
+    d.getDate() === hoy.getDate() &&
+    d.getMonth() === hoy.getMonth() &&
+    d.getFullYear() === hoy.getFullYear();
+  const hora = d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  if (esHoy) return hora;
+  return d.toLocaleDateString("es-MX", { day: "2-digit", month: "short" }) + " · " + hora;
 }
 
 function Notificaciones() {
+  const { user } = useAuth();
   const [notificaciones, setNotificaciones] = useState([]);
   const [loading, setLoading]               = useState(true);
   const [buscar, setBuscar]                 = useState("");
   const [filtro, setFiltro]                 = useState("Todas");
   const [mostrarFiltro, setMostrarFiltro]   = useState(false);
+  const [procesando, setProcesando]         = useState({});
+  const [marcando, setMarcando]             = useState({});
+  const [pagina, setPagina]                 = useState(1);
+
+  useEffect(() => { setPagina(1); }, [buscar, filtro]);
+
+  // Tipos permitidos según los módulos del usuario
+  const tiposPermitidos = !user?.modules
+    ? null // SUPER_ADMIN ve todo
+    : [...new Set(
+        (user.modules ?? []).flatMap((mod) => TIPOS_POR_MODULO[mod] ?? [])
+      )];
 
   useEffect(() => {
     notificacionesApi.getAll()
-      .then((res) => setNotificaciones(res.data ?? []))
+      .then((res) => { const d = res.data; setNotificaciones(Array.isArray(d) ? d : (d?.content ?? [])); })
       .finally(() => setLoading(false));
   }, []);
 
   const filtradas = notificaciones.filter((n) => {
+    const coincideModulo = !tiposPermitidos || tiposPermitidos.includes(n.type);
     const coincideFiltro =
       filtro === "No leídas" ? !n.read :
       filtro === "Leídas"    ?  n.read : true;
     const coincideBusqueda = n.message?.toLowerCase().includes(buscar.toLowerCase());
-    return coincideFiltro && coincideBusqueda;
+    return coincideModulo && coincideFiltro && coincideBusqueda;
   });
 
   const noLeidas = notificaciones.filter((n) => !n.read).length;
+  const totalPaginas = Math.ceil(filtradas.length / POR_PAGINA);
+  const filtradasPagina = filtradas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
   const marcarLeida = async (id) => {
     const n = notificaciones.find((x) => x.id === id);
     if (!n || n.read) return;
+    setMarcando((prev) => ({ ...prev, [id]: true }));
     try {
       await notificacionesApi.markAsRead(id);
       setNotificaciones((prev) =>
         prev.map((x) => x.id === id ? { ...x, read: true } : x)
       );
     } catch {
-      // silencioso — la UI ya refleja el estado correcto
+      // silencioso
+    } finally {
+      setMarcando((prev) => ({ ...prev, [id]: false }));
     }
   };
 
@@ -70,9 +121,35 @@ function Notificaciones() {
     }
   };
 
+  const resolverPostulacion = async (notifId, appId, aprobar) => {
+    setProcesando((prev) => ({ ...prev, [notifId]: true }));
+    try {
+      if (aprobar) {
+        await aplicacionesApi.approve(appId);
+      } else {
+        await aplicacionesApi.reject(appId);
+      }
+      try { await notificacionesApi.markAsRead(notifId); } catch { /* silent */ }
+      setNotificaciones((prev) =>
+        prev.map((x) => x.id === notifId ? { ...x, read: true, _resolved: true } : x)
+      );
+    } catch (err) {
+      console.error("Error al resolver postulación:", err.message);
+    } finally {
+      setProcesando((prev) => ({ ...prev, [notifId]: false }));
+    }
+  };
+
+  const esAccionable = (n) =>
+    ACTION_TYPES.has(n.type) &&
+    n.referenceId != null &&
+    !n._resolved;
+
   return (
     <MainContainer searchValue={buscar} onSearch={setBuscar}>
       <div className="flex flex-col h-full gap-6">
+
+        {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <EnvelopeSimpleOpen size={28} weight="fill" className="text-gray-900" />
@@ -89,7 +166,6 @@ function Notificaciones() {
               <button
                 onClick={marcarTodas}
                 className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-purple-600 transition-colors bg-purple-50 border border-purple-200 rounded-xl hover:bg-purple-100"
-                title="Marcar todas como leídas"
               >
                 <Checks size={16} weight="bold" />
                 Marcar todas
@@ -123,41 +199,93 @@ function Notificaciones() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-220px)]">
+        {/* Lista */}
+        <div className="flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-260px)]">
           {loading ? (
             <div className="flex items-center justify-center py-20">
               <span className="text-sm text-gray-400">Cargando notificaciones...</span>
             </div>
           ) : filtradas.length > 0 ? (
-            filtradas.map((n) => {
-              const Icono = TYPE_ICON[n.type] ?? Bell;
+            filtradasPagina.map((n) => {
+              const Icono       = TYPE_ICON[n.type]  ?? Bell;
+              const colorIcono  = TYPE_COLOR[n.type] ?? "bg-gray-600";
+              const accionable  = esAccionable(n);
+              const cargando    = procesando[n.id];
+              const marcandoEsta = marcando[n.id];
+              const tieneAcciones = accionable || !n.read;
+
               return (
-                <button
+                <div
                   key={n.id}
-                  onClick={() => marcarLeida(n.id)}
-                  className={`flex items-center gap-4 w-full px-6 py-5 rounded-2xl text-left transition-all
+                  className={`flex flex-col w-full rounded-2xl transition-all
                     ${n.read
-                      ? "bg-gray-100 hover:bg-gray-200"
-                      : "bg-white shadow-sm hover:shadow-md border-r-4 border-purple-500"
+                      ? "bg-gray-100"
+                      : "bg-white shadow-sm border-l-4 border-purple-500"
                     }`}
                 >
-                  <div className={`flex items-center justify-center w-10 h-10 rounded-full flex-shrink-0
-                    ${n.read ? "bg-gray-300" : "bg-gray-900"}`}>
-                    <Icono size={20} weight="fill" className="text-white" />
+                  {/* Contenido principal */}
+                  <div className="flex items-start gap-4 px-5 pt-5 pb-3">
+                    <div className={`flex items-center justify-center w-10 h-10 rounded-full flex-shrink-0 mt-0.5 ${colorIcono}`}>
+                      <Icono size={20} weight="fill" className="text-white" />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm leading-snug ${n.read ? "text-gray-400" : "text-gray-800 font-medium"}`}>
+                        {n.message}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-shrink-0 self-start">
+                      <span className={`text-xs ${n.read ? "text-gray-400" : "text-gray-500 font-semibold"}`}>
+                        {formatFecha(n.createdAt)}
+                      </span>
+                      {!n.read && (
+                        <div className="w-2 h-2 bg-purple-500 rounded-full" />
+                      )}
+                    </div>
                   </div>
 
-                  <span className={`flex-1 text-sm ${n.read ? "text-gray-400" : "text-gray-800 font-medium"}`}>
-                    {n.message}
-                  </span>
+                  {/* Fila de acciones */}
+                  {tieneAcciones && (
+                    <div className={`flex items-center justify-between px-5 pb-4 pt-1 gap-3
+                      ${n.read ? "" : "border-t border-gray-100"}`}
+                    >
+                      {/* Botones de postulación */}
+                      {accionable ? (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => resolverPostulacion(n.id, n.referenceId, true)}
+                            disabled={cargando}
+                            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            {cargando ? "..." : "Aceptar"}
+                          </button>
+                          <button
+                            onClick={() => resolverPostulacion(n.id, n.referenceId, false)}
+                            disabled={cargando}
+                            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-red-500 rounded-lg hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            {cargando ? "..." : "Rechazar"}
+                          </button>
+                        </div>
+                      ) : (
+                        <div />
+                      )}
 
-                  <span className={`text-sm flex-shrink-0 ${n.read ? "text-gray-400" : "text-gray-800 font-bold"}`}>
-                    {formatHora(n.createdAt)}
-                  </span>
-
-                  {!n.read && (
-                    <div className="flex-shrink-0 w-2 h-2 bg-purple-500 rounded-full" />
+                      {/* Botón marcar como leída */}
+                      {!n.read && (
+                        <button
+                          onClick={() => marcarLeida(n.id)}
+                          disabled={marcandoEsta}
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 hover:text-gray-700 disabled:opacity-50 transition-colors ml-auto"
+                        >
+                          <Check size={13} weight="bold" />
+                          {marcandoEsta ? "..." : "Marcar leída"}
+                        </button>
+                      )}
+                    </div>
                   )}
-                </button>
+                </div>
               );
             })
           ) : (
@@ -167,6 +295,12 @@ function Notificaciones() {
             </div>
           )}
         </div>
+
+        {totalPaginas > 1 && (
+          <div className="flex justify-center pt-2">
+            <Paginacion pagina={pagina} totalPaginas={totalPaginas} onChange={setPagina} />
+          </div>
+        )}
       </div>
     </MainContainer>
   );

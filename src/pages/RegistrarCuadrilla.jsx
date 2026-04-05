@@ -6,6 +6,7 @@ import {
 } from "@phosphor-icons/react";
 import logoStarSoft from "../assets/StarSoft.png";
 import { cuadrillasApi } from "../api/cuadrillas";
+import { MUNICIPIOS_MORELOS } from "../constants/municipios";
 
 const MAX_MIEMBROS = 5;
 
@@ -83,7 +84,7 @@ function RegistrarCuadrilla() {
   useEffect(() => {
     cuadrillasApi
       .getVolunteers()
-      .then((res) => setVoluntariosDisponibles(res.data ?? []));
+      .then((res) => { const d = res.data; setVoluntariosDisponibles(Array.isArray(d) ? d : (d?.content ?? [])); });
   }, []);
 
   const hayCambios = miembros.length > 0 || municipality.trim() !== "" || description.trim() !== "";
@@ -177,13 +178,16 @@ function RegistrarCuadrilla() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label className="text-sm font-semibold text-gray-700">Municipio *</label>
-              <input
-                type="text"
+              <select
                 value={municipality}
                 onChange={(e) => setMunicipality(e.target.value)}
-                placeholder="Ej. Cuernavaca"
-                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400"
-              />
+                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white appearance-none cursor-pointer"
+              >
+                <option value="">Selecciona un municipio</option>
+                {MUNICIPIOS_MORELOS.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-semibold text-gray-700">Descripción</label>

@@ -6,32 +6,34 @@ import {
   EnvelopeSimpleOpen,
   SignOut,
 } from "@phosphor-icons/react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import LogoutModal from "./LogoutModal";
 import logoStarSoft from "../assets/StarSoft.png";
 import nombreStarSoft from "../assets/StarSoftName.png";
 
-const navItems = [
-  { icon: SquaresFour, label: "Dashboard", path: "/dashboard" },
-  { icon: Warning, label: "Reportes", path: "/reportes" },
-  { icon: UsersThree, label: "Cuadrillas", path: "/cuadrillas" },
-  {
-    icon: EnvelopeSimpleOpen,
-    label: "Notificaciones",
-    path: "/notificaciones",
-  },
-  { icon: UsersThree, label: "Usuarios", path: "/usuarios" },
+const ALL_NAV_ITEMS = [
+  { icon: SquaresFour, label: "Dashboard",       path: "/dashboard" },
+  { icon: Warning,     label: "Reportes",         path: "/reportes" },
+  { icon: UsersThree,  label: "Cuadrillas",       path: "/cuadrillas" },
+  { icon: EnvelopeSimpleOpen, label: "Notificaciones", path: "/notificaciones" },
+  { icon: UsersThree,  label: "Usuarios",         path: "/usuarios" },
 ];
 
 function Sidebar({ extraActions }) {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
+  const { logout, user } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
+
+  // SUPER_ADMIN or users without a modules list see everything.
+  // Dashboard siempre visible para todos los roles.
+  const navItems = !user?.modules
+    ? ALL_NAV_ITEMS
+    : ALL_NAV_ITEMS.filter(({ label }) =>
+        label === "Dashboard" || label === "Notificaciones" || user.modules.includes(label)
+      );
 
   const handleConfirmLogout = () => {
     logout();
-    navigate("/login");
   };
 
   return (
@@ -42,7 +44,7 @@ function Sidebar({ extraActions }) {
             <img src={logoStarSoft} className="w-9 h-9" alt="StarSoft logo" />
             <img
               src={nombreStarSoft}
-              className="w-auto h-5"
+              className="w-auto h-20"
               alt="StarSoft name"
             />
           </div>
