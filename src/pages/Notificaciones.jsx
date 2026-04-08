@@ -143,6 +143,7 @@ function Notificaciones() {
   const esAccionable = (n) =>
     ACTION_TYPES.has(n.type) &&
     n.referenceId != null &&
+    !n.read &&
     !n._resolved;
 
   return (

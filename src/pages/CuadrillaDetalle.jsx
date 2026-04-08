@@ -25,7 +25,8 @@ function CuadrillaDetalle() {
     cuadrillasApi
       .getAll()
       .then((res) => {
-        const found = (res.data ?? []).find((c) => String(c.id) === String(id));
+        const list = Array.isArray(res.data) ? res.data : (res.data?.content ?? []);
+        const found = list.find((c) => String(c.id) === String(id));
         if (!found) setError("Cuadrilla no encontrada");
         else setCuadrilla(found);
       })

@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import PrivateRoute from "./Components/PrivateRoute";
+import { pingBackend } from "./api/client";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Reportes from "./pages/Reportes";
@@ -18,6 +20,11 @@ import RegistrarAdmin from "./pages/RegistrarAdmin";
 import RegistrarCuadrilla from "./pages/RegistrarCuadrilla";
 
 function App() {
+  useEffect(() => {
+    // Despierta el backend en Railway antes de que el usuario pida datos
+    pingBackend()
+  }, [])
+
   return (
     <BrowserRouter>
       <AuthProvider>

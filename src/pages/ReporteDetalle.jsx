@@ -15,6 +15,7 @@ import {
 import { jsPDF } from "jspdf";
 import { reportesApi } from "../api/reportes";
 import { api } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import logoFMC from "../assets/fixMycityPositivo.png";
 
 const STATUS_LABEL = {
@@ -231,6 +232,7 @@ async function generarPDF(reporte) {
 function ReporteDetalle() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { user } = useAuth();
 
   const [reporte, setReporte] = useState(null);
   const [squads, setSquads] = useState([]);
@@ -243,11 +245,13 @@ function ReporteDetalle() {
   useEffect(() => {
     Promise.all([
       reportesApi.getById(id),
-      api.get("/squads"),
+      api.get("/squads").catch(() => ({ data: [] })),
     ])
       .then(([reporteRes, squadsRes]) => {
         setReporte(reporteRes.data);
-        const sd = squadsRes.data; setSquads(Array.isArray(sd) ? sd : (sd?.content ?? []));
+        const sd = squadsRes.data;
+        const all = Array.isArray(sd) ? sd : (sd?.content ?? []);
+        setSquads(all.filter((s) => s.status === "ACTIVE"));
       })
       .catch(() => setError("No se pudo cargar el reporte"))
       .finally(() => setLoading(false));

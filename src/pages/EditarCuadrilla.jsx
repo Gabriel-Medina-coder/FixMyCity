@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import {
-  ArrowLeft, Trash, MagnifyingGlass, Plus, UsersThree, Warning, X, UserMinus, UserPlus,
+  ArrowLeft, Trash, MagnifyingGlass, Plus, UsersThree, Warning, X, UserMinus, UserPlus, Crown,
 } from "@phosphor-icons/react";
 import logoStarSoft from "../assets/StarSoft.png";
 import { cuadrillasApi } from "../api/cuadrillas";
@@ -14,6 +14,32 @@ const STATUS_BADGE = {
   ACTIVE: "bg-green-500 text-white", INACTIVE: "bg-gray-400 text-white", PAUSED: "bg-yellow-400 text-white",
 };
 const STATUS_LABEL = { ACTIVE: "Activo", INACTIVE: "Inactivo", PAUSED: "Pausado" };
+
+function ErrorModal({ mensaje, onClose }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
+        <button onClick={onClose} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
+          <X size={20} weight="bold" />
+        </button>
+        <div className="flex items-center justify-center w-16 h-16 bg-red-100 rounded-full">
+          <Warning size={32} weight="fill" className="text-red-500" />
+        </div>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <h2 className="text-lg font-bold text-gray-900">Error</h2>
+          <p className="text-sm text-gray-600">{mensaje}</p>
+        </div>
+        <button
+          onClick={onClose}
+          className="w-full py-3 text-sm font-semibold text-white bg-red-500 shadow-md rounded-2xl hover:bg-red-600"
+        >
+          Entendido
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function ConfirmModal({ onClose, onConfirm, icono: Icono, iconoBg, iconoColor, linea1, nombre, linea2, loading }) {
   return (
@@ -50,22 +76,37 @@ function EditarCuadrilla() {
 
   const [cuadrilla, setCuadrilla] = useState(null);
   const [voluntarios, setVoluntarios] = useState([]);
+  const [removibleIds, setRemovibleIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [accionando, setAccionando] = useState(false);
   const [buscar, setBuscar] = useState("");
   const [modalEliminar, setModalEliminar] = useState(null);
   const [modalAgregar, setModalAgregar] = useState(null);
+  const [modalLider, setModalLider] = useState(null);
   const [error, setError] = useState("");
+  const [modalError, setModalError] = useState("");
 
   const cargarDatos = useCallback(() => {
     return Promise.all([
       cuadrillasApi.getAll(),
-      cuadrillasApi.getAvailableVolunteers(id),
-    ]).then(([squadsRes, volsRes]) => {
-      const found = (squadsRes.data ?? []).find((c) => String(c.id) === String(id));
+      cuadrillasApi.getAvailableVolunteers(id).catch(() => null),
+      cuadrillasApi.getRemovableMembers(id).catch(() => null),
+    ]).then(([squadsRes, volsRes, removableRes]) => {
+      const list = Array.isArray(squadsRes.data) ? squadsRes.data : (squadsRes.data?.content ?? []);
+      const found = list.find((c) => String(c.id) === String(id));
       if (!found) setError("Cuadrilla no encontrada");
       else setCuadrilla(found);
-      setVoluntarios(volsRes.data ?? []);
+
+      const volData = volsRes?.data;
+      const vols = Array.isArray(volData) ? volData : (volData?.content ?? []);
+      setVoluntarios(vols);
+
+      const removable = removableRes?.data;
+      const canRemove = removable?.enabled !== false;
+      const ids = canRemove
+        ? (removable?.members ?? []).map((m) => String(m.userId))
+        : [];
+      setRemovibleIds(ids);
     });
   }, [id]);
 
@@ -81,7 +122,8 @@ function EditarCuadrilla() {
       await cargarDatos();
       setModalEliminar(null);
     } catch (e) {
-      setError(e.message);
+      setModalEliminar(null);
+      setModalError(e.message);
     } finally {
       setAccionando(false);
     }
@@ -95,7 +137,23 @@ function EditarCuadrilla() {
       await cargarDatos();
       setModalAgregar(null);
     } catch (e) {
-      setError(e.message);
+      setModalAgregar(null);
+      setModalError(e.message);
+    } finally {
+      setAccionando(false);
+    }
+  };
+
+  const handleConfirmarLider = async () => {
+    if (!modalLider) return;
+    setAccionando(true);
+    try {
+      await cuadrillasApi.changeLeader(id, modalLider.username);
+      await cargarDatos();
+      setModalLider(null);
+    } catch (e) {
+      setModalLider(null);
+      setModalError(e.message);
     } finally {
       setAccionando(false);
     }
@@ -186,14 +244,26 @@ function EditarCuadrilla() {
                         <span className={`px-3 py-1 rounded-full text-xs font-bold ${ROL_BADGE[m.role] ?? "bg-gray-200 text-gray-700"}`}>
                           {ROL_LABEL[m.role] ?? m.role}
                         </span>
-                        <button
-                          onClick={() => setModalEliminar(m)}
-                          disabled={accionando}
-                          className="text-gray-400 transition-colors hover:text-red-500 disabled:opacity-40"
-                          title="Eliminar"
-                        >
-                          <Trash size={18} weight="fill" />
-                        </button>
+                        {m.role !== "LEADER" && (
+                          <button
+                            onClick={() => setModalLider(m)}
+                            disabled={accionando}
+                            className="text-gray-400 transition-colors hover:text-yellow-500 disabled:opacity-40"
+                            title="Asignar como líder"
+                          >
+                            <Crown size={18} weight="fill" />
+                          </button>
+                        )}
+                        {removibleIds.includes(String(m.userId)) && (
+                          <button
+                            onClick={() => setModalEliminar(m)}
+                            disabled={accionando}
+                            className="text-gray-400 transition-colors hover:text-red-500 disabled:opacity-40"
+                            title="Eliminar"
+                          >
+                            <Trash size={18} weight="fill" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -286,6 +356,22 @@ function EditarCuadrilla() {
           nombre={nombreVoluntario(modalAgregar)}
           linea2="a la cuadrilla?"
         />
+      )}
+      {modalLider && (
+        <ConfirmModal
+          onClose={() => setModalLider(null)}
+          onConfirm={handleConfirmarLider}
+          loading={accionando}
+          icono={Crown}
+          iconoBg="bg-yellow-100"
+          iconoColor="text-yellow-500"
+          linea1="¿Asignar a"
+          nombre={modalLider.username}
+          linea2="como líder de la cuadrilla?"
+        />
+      )}
+      {modalError && (
+        <ErrorModal mensaje={modalError} onClose={() => setModalError("")} />
       )}
     </>
   );

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
 import { UsersThree, Eye, Pencil, FunnelSimple, Plus } from "@phosphor-icons/react";
@@ -23,6 +23,7 @@ const FILTRO_OPCIONES = [
 
 function Cuadrillas() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [cuadrillas, setCuadrillas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [buscar, setBuscar] = useState("");
@@ -33,11 +34,12 @@ function Cuadrillas() {
   useEffect(() => { setPagina(1); }, [buscar, filtro]);
 
   useEffect(() => {
+    setLoading(true);
     cuadrillasApi
       .getAll()
       .then((res) => { const d = res.data; setCuadrillas(Array.isArray(d) ? d : (d?.content ?? [])); })
       .finally(() => setLoading(false));
-  }, []);
+  }, [location.key]);
 
   const filtradas = cuadrillas.filter((c) => {
     const coincideEstado = filtro === "Todos" || c.status === filtro;

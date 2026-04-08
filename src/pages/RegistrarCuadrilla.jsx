@@ -39,6 +39,32 @@ function ConfirmModal({ onClose, onConfirm, icono: Icono, iconoBg, iconoColor, l
   );
 }
 
+function ErrorModal({ mensaje, onClose }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
+        <button onClick={onClose} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
+          <X size={20} weight="bold" />
+        </button>
+        <div className="flex items-center justify-center w-16 h-16 bg-red-100 rounded-full">
+          <Warning size={32} weight="fill" className="text-red-500" />
+        </div>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <h2 className="text-lg font-bold text-gray-900">Error</h2>
+          <p className="text-sm text-gray-600">{mensaje}</p>
+        </div>
+        <button
+          onClick={onClose}
+          className="w-full py-3 text-sm font-semibold text-white bg-red-500 shadow-md rounded-2xl hover:bg-red-600"
+        >
+          Entendido
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SalirModal({ onConfirm, onCancel }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -80,11 +106,22 @@ function RegistrarCuadrilla() {
   const [pendingNav, setPendingNav] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [modalError, setModalError] = useState("");
 
   useEffect(() => {
-    cuadrillasApi
-      .getVolunteers()
-      .then((res) => { const d = res.data; setVoluntariosDisponibles(Array.isArray(d) ? d : (d?.content ?? [])); });
+    Promise.all([
+      cuadrillasApi.getVolunteers(),
+      cuadrillasApi.getAll(),
+    ]).then(([volsRes, squadsRes]) => {
+      const vols = (() => { const d = volsRes.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
+      const squads = (() => { const d = squadsRes.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
+
+      const usernamesEnCuadrilla = new Set(
+        squads.flatMap((s) => (s.members ?? []).map((m) => m.username))
+      );
+
+      setVoluntariosDisponibles(vols.filter((v) => !usernamesEnCuadrilla.has(v.username)));
+    });
   }, []);
 
   const hayCambios = miembros.length > 0 || municipality.trim() !== "" || description.trim() !== "";
@@ -126,24 +163,28 @@ function RegistrarCuadrilla() {
 
   const handleRegistrar = async () => {
     if (!municipality.trim()) {
-      setError("El municipio es obligatorio");
+      setModalError("El municipio es obligatorio");
       return;
     }
     if (miembros.length === 0) {
-      setError("Agrega al menos un miembro a la cuadrilla");
+      setModalError("Agrega al menos un miembro a la cuadrilla");
       return;
     }
-    setError("");
     setGuardando(true);
     try {
-      await cuadrillasApi.create(
+      const res = await cuadrillasApi.create(
         municipality.trim(),
         description.trim() || undefined,
         miembros.map((m) => m.username)
       );
+      const squadId = res?.data?.id;
+      const lider = miembros.find((m) => m.rol === "Líder");
+      if (squadId && lider) {
+        await cuadrillasApi.changeLeader(squadId, lider.username);
+      }
       navigate("/cuadrillas");
     } catch (e) {
-      setError(e.message);
+      setModalError(e.message);
     } finally {
       setGuardando(false);
     }
@@ -201,8 +242,6 @@ function RegistrarCuadrilla() {
               />
             </div>
           </div>
-
-          {error && <p className="text-sm text-red-500">{error}</p>}
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Miembros seleccionados */}
@@ -326,6 +365,9 @@ function RegistrarCuadrilla() {
           onConfirm={() => { setModalSalir(false); navigate(pendingNav || "/cuadrillas"); }}
           onCancel={() => setModalSalir(false)}
         />
+      )}
+      {modalError && (
+        <ErrorModal mensaje={modalError} onClose={() => setModalError("")} />
       )}
     </>
   );

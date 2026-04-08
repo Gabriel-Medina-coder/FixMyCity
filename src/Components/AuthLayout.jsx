@@ -1,4 +1,4 @@
-import recoveryImage from "../assets/loginImage.png";
+import recoveryImage from "../assets/RecoverImage.png";
 
 function AuthLayout({ children }) {
   return (
