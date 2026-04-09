@@ -34,7 +34,7 @@ export function formatApiError(error, options = {}) {
   const backendMessage = typeof error?.message === "string" ? error.message.trim() : "";
 
   if (status === 401) {
-    return "Tu sesion no es valida o ya expiro. Inicia sesion nuevamente.";
+    return backendMessage || "Tu sesion no es valida o ya expiro. Inicia sesion nuevamente.";
   }
 
   if (status === 403) {

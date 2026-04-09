@@ -16,22 +16,6 @@ function dispatchUnauthorized(detail) {
   window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail }))
 }
 
-function shouldTreat403AsAuthError(token, json) {
-  if (!token) return false
-  if (isTokenExpired(token)) return true
-
-  const code = String(json?.errorCode ?? json?.code ?? '').toLowerCase()
-  const message = String(json?.message ?? '').toLowerCase()
-
-  const authCodePatterns = ['token', 'jwt', 'session', 'sesion', 'unauthorized', 'auth']
-  const authMessagePatterns = ['token', 'jwt', 'session', 'sesion', 'expir', 'caduc', 'unauthorized', 'forbidden']
-
-  return (
-    authCodePatterns.some((pattern) => code.includes(pattern)) &&
-    authMessagePatterns.some((pattern) => message.includes(pattern))
-  )
-}
-
 function getCached(path) {
   const entry = cache.get(path)
   if (!entry) return null
@@ -77,7 +61,12 @@ async function request(path, options = {}) {
   if (!isAuthEndpoint && token && isTokenExpired(token)) {
     clearAccessToken()
     clearCache()
-    dispatchUnauthorized({ reason: 'session_expired', status: 401 })
+    dispatchUnauthorized({
+      reason: 'session_expired',
+      status: 401,
+      code: 'TOKEN_EXPIRED',
+      message: 'Token expirado',
+    })
     const expiredError = new Error('Tu sesion ha expirado. Inicia sesion de nuevo.')
     expiredError.code = 'TOKEN_EXPIRED'
     expiredError.status = 401
@@ -105,10 +94,15 @@ async function request(path, options = {}) {
   const json = hasBody ? await response.json() : null
 
   if (!response.ok) {
-    if (!isAuthEndpoint && (response.status === 401 || (response.status === 403 && shouldTreat403AsAuthError(token, json)))) {
+    if (!isAuthEndpoint && response.status === 401) {
       clearAccessToken()
       clearCache()
-      dispatchUnauthorized({ reason: 'session_expired', status: response.status })
+      dispatchUnauthorized({
+        reason: 'session_expired',
+        status: response.status,
+        code: json?.code || json?.errorCode || 'TOKEN_EXPIRED',
+        message: json?.message || 'Token expirado',
+      })
     }
     const error = new Error(json?.message || `Error ${response.status} en la solicitud`)
     error.code = json?.errorCode || json?.code || `HTTP_${response.status}`

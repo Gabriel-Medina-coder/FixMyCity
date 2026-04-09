@@ -77,8 +77,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handleUnauthorized = (event) => {
       const reason = event.detail?.reason || "session_expired";
+      const backendMessage = event.detail?.message || "Tu sesión ha expirado. Por favor, inicia sesión de nuevo.";
       clearSession();
-      error("Tu sesión ha expirado. Por favor, inicia sesión de nuevo.", {
+      error(backendMessage, {
         duration: 5000,
       });
       navigate("/login", { replace: true, state: { reason } });
