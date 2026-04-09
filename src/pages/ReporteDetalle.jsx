@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import {
@@ -16,7 +16,8 @@ import { jsPDF } from "jspdf";
 import { reportesApi } from "../api/reportes";
 import { api } from "../api/client";
 import { useToast } from "../hooks/useToast";
-import { useAuth } from "../context/AuthContext";
+import { formatApiError } from "../utils/errorHelpers";
+import AsyncState from "../Components/AsyncState";
 import logoFMC from "../assets/fixMycityPositivo.png";
 
 const STATUS_LABEL = {
@@ -62,6 +63,60 @@ function formatHora(isoString) {
   return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) + " hrs";
 }
 
+function DetailSkeleton() {
+  return (
+    <div className="flex flex-col gap-6 animate-pulse">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-gray-200 rounded-lg" />
+          <div className="w-64 h-6 bg-gray-200 rounded" />
+        </div>
+        <div className="w-36 h-10 bg-gray-200 rounded-xl" />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div className="bg-gray-200 rounded-xl aspect-square" />
+        <div className="bg-gray-200 rounded-xl aspect-square" />
+        <div className="bg-gray-200 rounded-xl aspect-square" />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <div className="w-24 h-3 bg-gray-200 rounded" />
+            <div className="w-full h-4 bg-gray-100 rounded" />
+          </div>
+          <div className="space-y-2">
+            <div className="w-24 h-3 bg-gray-200 rounded" />
+            <div className="w-full h-4 bg-gray-100 rounded" />
+          </div>
+          <div className="space-y-2">
+            <div className="w-24 h-3 bg-gray-200 rounded" />
+            <div className="w-full h-10 bg-gray-100 rounded-xl" />
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <div className="w-16 h-3 bg-gray-200 rounded" />
+              <div className="w-full h-4 bg-gray-100 rounded" />
+            </div>
+            <div className="space-y-2">
+              <div className="w-16 h-3 bg-gray-200 rounded" />
+              <div className="w-full h-4 bg-gray-100 rounded" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <div className="w-24 h-3 bg-gray-200 rounded" />
+            <div className="w-full h-16 bg-gray-100 rounded-xl" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const STATUS_COLOR_RGB = {
   REGISTERED:   [96,  165, 250],
   PENDING_VOTE: [192, 132, 252],
@@ -100,7 +155,9 @@ async function generarPDF(reporte) {
   try {
     const logoB64 = await urlToBase64(logoFMC);
     doc.addImage(logoB64, "PNG", 24, 11, 110, 50);
-  } catch { /* sin logo */ }
+  } catch (err) {
+    console.warn("No se pudo adjuntar el logo al PDF:", err);
+  }
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17);
@@ -233,31 +290,47 @@ async function generarPDF(reporte) {
 function ReporteDetalle() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { user } = useAuth();
   const { success, error: showError } = useToast();
 
   const [reporte, setReporte] = useState(null);
   const [squads, setSquads] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [asignando, setAsignando] = useState(false);
   const [generandoPDF, setGenerandoPDF] = useState(false);
   const [modalCuadrilla, setModalCuadrilla] = useState(false);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
 
-  useEffect(() => {
-    Promise.all([
-      reportesApi.getById(id),
-      api.get("/squads").catch(() => ({ data: [] })),
-    ])
-      .then(([reporteRes, squadsRes]) => {
-        setReporte(reporteRes?.data);
+  const loadDetalle = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    setActionError("");
+    try {
+      const reporteRes = await reportesApi.getById(id);
+      setReporte(reporteRes?.data);
+
+      try {
+        const squadsRes = await api.get("/squads");
         const sd = squadsRes?.data;
         const all = Array.isArray(sd) ? sd : (sd?.content ?? []);
         setSquads(all.filter((s) => s.status === "ACTIVE"));
-      })
-      .catch(() => setError("No se pudo cargar el reporte"))
-      .finally(() => setLoading(false));
-  }, [id]);
+      } catch (err) {
+        // Si falla esta carga secundaria, se permite seguir con el detalle del reporte.
+        setSquads([]);
+        console.warn("No se pudieron cargar las cuadrillas:", err);
+      }
+    } catch (err) {
+      const msg = formatApiError(err, { action: "cargar el detalle del reporte" });
+      setLoadError(msg);
+      showError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, [id, showError]);
+
+  useEffect(() => {
+    loadDetalle();
+  }, [loadDetalle]);
 
   const handleAsignarCuadrilla = async (squad) => {
     setAsignando(true);
@@ -268,8 +341,8 @@ function ReporteDetalle() {
       setReporte(res?.data);
       success("Reporte asignado a la cuadrilla");
     } catch (e) {
-      const msg = e.message;
-      setError(msg);
+      const msg = formatApiError(e, { action: "asignar la cuadrilla al reporte" });
+      setActionError(msg);
       showError(msg);
     } finally {
       setAsignando(false);
@@ -279,21 +352,26 @@ function ReporteDetalle() {
   if (loading) {
     return (
       <MainContainer>
-        <div className="flex items-center justify-center h-full">
-          <span className="text-sm text-gray-400">Cargando reporte...</span>
-        </div>
+        <DetailSkeleton />
       </MainContainer>
     );
   }
 
-  if (error || !reporte) {
+  if (loadError || !reporte) {
     return (
       <MainContainer>
-        <div className="flex flex-col items-center justify-center gap-4 h-full">
-          <p className="text-sm text-red-500">{error || "Reporte no encontrado"}</p>
-          <button onClick={() => navigate("/reportes")} className="text-sm text-purple-600 hover:underline">
-            Volver a reportes
-          </button>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <AsyncState
+            icon={FilePdf}
+            title="No pudimos cargar el reporte"
+            description={loadError || "El reporte solicitado no está disponible o fue eliminado."}
+            onAction={loadDetalle}
+            actionLabel="Reintentar carga"
+          >
+            <button onClick={() => navigate("/reportes")} className="text-sm font-semibold text-purple-600 hover:underline">
+              Volver a reportes
+            </button>
+          </AsyncState>
         </div>
       </MainContainer>
     );
@@ -322,7 +400,13 @@ function ReporteDetalle() {
             <button
               onClick={async () => {
                 setGenerandoPDF(true);
-                try { await generarPDF(reporte); } finally { setGenerandoPDF(false); }
+                try {
+                  await generarPDF(reporte);
+                } catch (err) {
+                  showError(formatApiError(err, { action: "generar el PDF del reporte" }));
+                } finally {
+                  setGenerandoPDF(false);
+                }
               }}
               disabled={generandoPDF}
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white transition-colors rounded-xl bg-[#A14DA0] hover:bg-[#7E1F86] disabled:opacity-60"
@@ -360,6 +444,12 @@ function ReporteDetalle() {
             </div>
           ))}
         </div>
+
+        {actionError && (
+          <div className="px-4 py-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl">
+            {actionError}
+          </div>
+        )}
 
         {/* Datos */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
@@ -448,7 +538,11 @@ function ReporteDetalle() {
           <div className="relative flex flex-col w-full max-w-sm gap-4 px-8 py-6 mx-4 bg-white shadow-2xl rounded-3xl">
             <h2 className="text-lg font-bold text-gray-900">Asignar cuadrilla</h2>
             {squads.length === 0 ? (
-              <p className="text-sm text-gray-400">No hay cuadrillas disponibles</p>
+              <AsyncState
+                icon={UsersThree}
+                title="No hay cuadrillas activas"
+                description="No existen cuadrillas disponibles para asignar en este momento."
+              />
             ) : (
               <div className="flex flex-col gap-2 overflow-y-auto max-h-72">
                 {squads.map((s) => (

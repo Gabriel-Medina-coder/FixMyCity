@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 
 /**
@@ -5,32 +6,46 @@ import { toast } from 'sonner';
  * Proporciona métodos para éxito, error, advertencia e información
  */
 export function useToast() {
-  return {
-    success: (message, options = {}) => toast.success(message, {
+  const success = useCallback((message, options = {}) => toast.success(message, {
       duration: 4000,
       ...options,
-    }),
-    error: (message, options = {}) => toast.error(message, {
+    }), []);
+
+  const error = useCallback((message, options = {}) => toast.error(message, {
       duration: 5000,
       ...options,
-    }),
-    warning: (message, options = {}) => toast.warning(message, {
+    }), []);
+
+  const warning = useCallback((message, options = {}) => toast.warning(message, {
       duration: 4000,
       ...options,
-    }),
-    info: (message, options = {}) => toast.info(message, {
+    }), []);
+
+  const info = useCallback((message, options = {}) => toast.info(message, {
       duration: 4000,
       ...options,
-    }),
-    loading: (message, options = {}) => toast.loading(message, {
+    }), []);
+
+  const loading = useCallback((message, options = {}) => toast.loading(message, {
       duration: 0,
       ...options,
-    }),
-    promise: (promise, messages, options = {}) => toast.promise(promise, messages, {
+    }), []);
+
+  const promise = useCallback((promiseRef, messages, options = {}) => toast.promise(promiseRef, messages, {
       duration: 5000,
       ...options,
-    }),
-    dismiss: () => toast.dismiss(),
-  };
+    }), []);
+
+  const dismiss = useCallback(() => toast.dismiss(), []);
+
+  return useMemo(() => ({
+    success,
+    error,
+    warning,
+    info,
+    loading,
+    promise,
+    dismiss,
+  }), [success, error, warning, info, loading, promise, dismiss]);
 }
 

@@ -10,6 +10,7 @@ import {
 import AuthLayout from "../Components/AuthLayout";
 import { authApi } from "../api/auth";
 import { useToast } from "../hooks/useToast";
+import { formatApiError } from "../utils/errorHelpers";
 
 function ResetPassword() {
   const [password, setPassword] = useState("");
@@ -55,7 +56,7 @@ function ResetPassword() {
       setExito(true);
       setTimeout(() => navigate("/login"), 2000);
     } catch (e) {
-      const msg = e.message || "Error al restablecer la contraseña";
+      const msg = formatApiError(e, { action: "restablecer la contrasena" });
       setError(msg);
       showError(msg);
     } finally {

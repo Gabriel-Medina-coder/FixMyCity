@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
+import AsyncState from "../Components/AsyncState";
 import { useAuth } from "../context/AuthContext";
 import {
   EnvelopeSimpleOpen, FunnelSimple, Bell,
@@ -9,6 +10,7 @@ import {
 import { notificacionesApi } from "../api/notificaciones";
 import { aplicacionesApi } from "../api/aplicaciones";
 import { useToast } from "../hooks/useToast";
+import { formatApiError } from "../utils/errorHelpers";
 
 const POR_PAGINA = 10;
 
@@ -58,6 +60,19 @@ function formatFecha(isoString) {
   return d.toLocaleDateString("es-MX", { day: "2-digit", month: "short" }) + " · " + hora;
 }
 
+function NotificationSkeleton() {
+  return (
+    <div className="flex items-start gap-4 px-5 py-5 bg-white border border-gray-100 rounded-2xl shadow-sm animate-pulse">
+      <div className="w-10 h-10 rounded-full bg-gray-200" />
+      <div className="flex-1 space-y-3">
+        <div className="w-4/5 h-4 bg-gray-200 rounded" />
+        <div className="w-1/2 h-3 bg-gray-100 rounded" />
+      </div>
+      <div className="w-16 h-3 bg-gray-100 rounded" />
+    </div>
+  );
+}
+
 function Notificaciones() {
   const { user } = useAuth();
   const { success, error: showError } = useToast();
@@ -69,6 +84,29 @@ function Notificaciones() {
   const [procesando, setProcesando]         = useState({});
   const [marcando, setMarcando]             = useState({});
   const [pagina, setPagina]                 = useState(1);
+  const [loadError, setLoadError]           = useState("");
+
+  const loadNotificaciones = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const res = await notificacionesApi.getAll();
+      const d = res?.data;
+      setNotificaciones(Array.isArray(d) ? d : (d?.content ?? []));
+    } catch (err) {
+      const message = formatApiError(err, { action: "cargar las notificaciones" });
+      setLoadError(message);
+      showError(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [showError]);
+
+  const limpiarFiltros = () => {
+    setBuscar("");
+    setFiltro("Todas");
+    setMostrarFiltro(false);
+  };
 
   useEffect(() => { setPagina(1); }, [buscar, filtro]);
 
@@ -80,10 +118,8 @@ function Notificaciones() {
       )];
 
   useEffect(() => {
-    notificacionesApi.getAll()
-      .then((res) => { const d = res?.data; setNotificaciones(Array.isArray(d) ? d : (d?.content ?? [])); })
-      .finally(() => setLoading(false));
-  }, []);
+    loadNotificaciones();
+  }, [loadNotificaciones]);
 
   const filtradas = notificaciones.filter((n) => {
     const coincideModulo = !tiposPermitidos || tiposPermitidos.includes(n.type);
@@ -97,6 +133,7 @@ function Notificaciones() {
   const noLeidas = notificaciones.filter((n) => !n.read).length;
   const totalPaginas = Math.ceil(filtradas.length / POR_PAGINA);
   const filtradasPagina = filtradas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+  const hayFiltrosActivos = buscar.trim() !== "" || filtro !== "Todas";
 
   const marcarLeida = async (id) => {
     const n = notificaciones.find((x) => x.id === id);
@@ -107,8 +144,8 @@ function Notificaciones() {
       setNotificaciones((prev) =>
         prev.map((x) => x.id === id ? { ...x, read: true } : x)
       );
-    } catch {
-      // silencioso
+    } catch (err) {
+      showError(formatApiError(err, { action: "marcar la notificacion como leida" }));
     } finally {
       setMarcando((prev) => ({ ...prev, [id]: false }));
     }
@@ -119,8 +156,8 @@ function Notificaciones() {
       await notificacionesApi.markAllRead();
       setNotificaciones((prev) => prev.map((x) => ({ ...x, read: true })));
       success("Todas las notificaciones marcadas como leídas");
-    } catch {
-      showError("Error al marcar como leídas");
+    } catch (err) {
+      showError(formatApiError(err, { action: "marcar todas las notificaciones como leidas" }));
     }
   };
 
@@ -134,12 +171,17 @@ function Notificaciones() {
         await aplicacionesApi.reject(appId);
         success("Postulación rechazada");
       }
-      try { await notificacionesApi.markAsRead(notifId); } catch { /* silent */ }
+      try {
+        await notificacionesApi.markAsRead(notifId);
+      } catch (err) {
+        console.warn("No se pudo marcar como leida tras resolver postulacion:", err);
+      }
       setNotificaciones((prev) =>
         prev.map((x) => x.id === notifId ? { ...x, read: true, _resolved: true } : x)
       );
     } catch (err) {
-      showError(err.message || "Error al resolver postulación");
+      const action = aprobar ? "aprobar la postulacion" : "rechazar la postulacion";
+      showError(formatApiError(err, { action }));
     } finally {
       setProcesando((prev) => ({ ...prev, [notifId]: false }));
     }
@@ -208,9 +250,19 @@ function Notificaciones() {
         {/* Lista */}
         <div className="flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-260px)]">
           {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <span className="text-sm text-gray-400">Cargando notificaciones...</span>
+            <div className="flex flex-col gap-3">
+              <NotificationSkeleton />
+              <NotificationSkeleton />
+              <NotificationSkeleton />
+              <NotificationSkeleton />
             </div>
+          ) : loadError ? (
+            <AsyncState
+              title="No pudimos cargar tus notificaciones"
+              description={loadError}
+              onAction={loadNotificaciones}
+              actionLabel="Reintentar carga"
+            />
           ) : filtradas.length > 0 ? (
             filtradasPagina.map((n) => {
               const Icono       = TYPE_ICON[n.type]  ?? Bell;
@@ -295,10 +347,17 @@ function Notificaciones() {
               );
             })
           ) : (
-            <div className="flex flex-col items-center justify-center gap-3 py-20 text-gray-400">
-              <Bell size={40} weight="thin" />
-              <p className="text-sm">No hay notificaciones</p>
-            </div>
+            <AsyncState
+              icon={Bell}
+              title={hayFiltrosActivos ? "No hay coincidencias" : "No hay notificaciones"}
+              description={
+                hayFiltrosActivos
+                  ? "No encontramos notificaciones que coincidan con la búsqueda o el filtro seleccionado."
+                  : "Cuando haya actividad relevante, tus notificaciones aparecerán aquí."
+              }
+              onAction={hayFiltrosActivos ? limpiarFiltros : undefined}
+              actionLabel="Limpiar filtros"
+            />
           )}
         </div>
 

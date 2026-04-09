@@ -1,11 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
+import AsyncState from "../Components/AsyncState";
 import { Warning, Eye, FunnelSimple, FilePdf, X } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../hooks/useToast";
 import { reportesApi } from "../api/reportes";
 import { exportablesApi } from "../api/exportables";
+import { formatApiError } from "../utils/errorHelpers";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { MUNICIPIOS_MORELOS } from "../constants/municipios";
@@ -76,7 +79,9 @@ async function generarReporteGeneral({ summary, squadStats, reports, municipalit
   try {
     const logoB64 = await urlToBase64(logoFMC);
     doc.addImage(logoB64, "PNG", 24, 11, 110, 50);
-  } catch { /* sin logo */ }
+  } catch (err) {
+    console.warn("No se pudo adjuntar el logo al PDF:", err);
+  }
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
@@ -271,7 +276,7 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
 
       onClose();
     } catch (e) {
-      setError(e.message ?? "Error al generar el reporte");
+      setError(formatApiError(e, { action: "generar el reporte PDF" }));
     } finally {
       setGenerando(false);
     }
@@ -362,26 +367,58 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
   );
 }
 
+function ReportRowSkeleton() {
+  return (
+    <tr className="border-b border-gray-100 animate-pulse">
+      <td className="px-6 py-4"><div className="w-10 h-4 bg-gray-200 rounded" /></td>
+      <td className="px-6 py-4"><div className="w-3/4 h-4 bg-gray-200 rounded" /></td>
+      <td className="px-6 py-4 text-center"><div className="w-24 h-6 mx-auto bg-gray-200 rounded-full" /></td>
+      <td className="px-6 py-4 text-center"><div className="w-8 h-8 mx-auto bg-gray-200 rounded-lg" /></td>
+    </tr>
+  );
+}
+
 // ── Página principal ────────────────────────────────────────────────────────
 function Reportes() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { error: showError } = useToast();
   const [reportes, setReportes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [buscar, setBuscar] = useState("");
   const [filtro, setFiltro] = useState("Todos");
   const [mostrarFiltro, setMostrarFiltro] = useState(false);
   const [pagina, setPagina] = useState(1);
   const [modalReporte, setModalReporte] = useState(false);
 
+  const loadReportes = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const res = await reportesApi.getAll();
+      const d = res?.data;
+      setReportes(Array.isArray(d) ? d : (d?.content ?? []));
+    } catch (err) {
+      const message = formatApiError(err, { action: "cargar los reportes" });
+      setLoadError(message);
+      showError(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [showError]);
+
+  const limpiarFiltros = () => {
+    setBuscar("");
+    setFiltro("Todos");
+    setMostrarFiltro(false);
+  };
+
   useEffect(() => { setPagina(1); }, [buscar, filtro]);
 
   useEffect(() => {
-    reportesApi
-      .getAll()
-      .then((res) => { const d = res?.data; setReportes(Array.isArray(d) ? d : (d?.content ?? [])); })
-      .finally(() => setLoading(false));
-  }, []);
+    loadReportes();
+  }, [loadReportes]);
 
   const reportesFiltrados = reportes.filter((r) => {
     const coincideBusqueda =
@@ -393,6 +430,7 @@ function Reportes() {
 
   const totalPaginas = Math.ceil(reportesFiltrados.length / POR_PAGINA);
   const reportesPagina = reportesFiltrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+  const hayFiltrosActivos = buscar.trim() !== "" || filtro !== "Todos";
 
   return (
     <>
@@ -454,8 +492,25 @@ function Reportes() {
 
             <div className="overflow-y-auto flex-1 max-h-[calc(100vh-280px)]">
               {loading ? (
-                <div className="flex items-center justify-center py-16">
-                  <span className="text-sm text-gray-400">Cargando reportes...</span>
+                <div className="overflow-hidden">
+                  <table className="w-full text-sm">
+                    <tbody>
+                      <ReportRowSkeleton />
+                      <ReportRowSkeleton />
+                      <ReportRowSkeleton />
+                      <ReportRowSkeleton />
+                    </tbody>
+                  </table>
+                </div>
+              ) : loadError ? (
+                <div className="p-6">
+                  <AsyncState
+                    icon={Warning}
+                    title="No pudimos cargar los reportes"
+                    description={loadError}
+                    onAction={loadReportes}
+                    actionLabel="Reintentar carga"
+                  />
                 </div>
               ) : (
                 <table className="w-full text-sm">
@@ -487,8 +542,18 @@ function Reportes() {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={4} className="px-6 py-10 text-sm text-center text-gray-400">
-                          No se encontraron reportes
+                        <td colSpan={4} className="px-6 py-10">
+                          <AsyncState
+                            icon={Warning}
+                            title={hayFiltrosActivos ? "No hay coincidencias" : "Aún no hay reportes"}
+                            description={
+                              hayFiltrosActivos
+                                ? "No encontramos reportes que coincidan con la búsqueda o el filtro seleccionado."
+                                : "Cuando se generen reportes, aparecerán en esta lista."
+                            }
+                            onAction={hayFiltrosActivos ? limpiarFiltros : undefined}
+                            actionLabel="Limpiar filtros"
+                          />
                         </td>
                       </tr>
                     )}

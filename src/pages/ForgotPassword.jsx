@@ -4,6 +4,7 @@ import { Envelope, ArrowRight, LockKeyOpen } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
 import { authApi } from "../api/auth";
 import { useToast } from "../hooks/useToast";
+import { formatApiError } from "../utils/errorHelpers";
 
 function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -21,7 +22,7 @@ function ForgotPassword() {
       success("Revisa tu correo para continuar", { duration: 3000 });
       navigate("/verify-code", { state: { email } });
     } catch (e) {
-      const msg = e.message || "Error al enviar el correo";
+      const msg = formatApiError(e, { action: "enviar el correo de recuperacion" });
       setError(msg);
       showError(msg);
     } finally {

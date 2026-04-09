@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../hooks/useToast";
+import { formatApiError } from "../utils/errorHelpers";
 import { LockKey, User } from "@phosphor-icons/react";
 import loginImage from "../assets/LoginImage.png";
 import nombreStarSoft from "../assets/StarSoftName.png";
@@ -30,7 +31,7 @@ function Login() {
       success("¡Sesión iniciada correctamente!");
       navigate("/dashboard");
     } catch (err) {
-      const errorMsg = err.message || "Error al iniciar sesión";
+      const errorMsg = formatApiError(err, { action: "iniciar sesion" });
       setError(errorMsg);
       showError(errorMsg);
     } finally {
