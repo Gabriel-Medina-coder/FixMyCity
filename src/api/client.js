@@ -1,3 +1,5 @@
+import { isTokenExpired } from '../utils/jwtHelpers'
+
 const BASE_URL = import.meta.env.VITE_API_URL
 const TOKEN_STORAGE_KEY = 'fmc_token'
 
@@ -6,6 +8,29 @@ const TOKEN_STORAGE_KEY = 'fmc_token'
 // Se borran automáticamente al mutar datos (POST/PUT/PATCH/DELETE).
 const CACHE_TTL = 60_000 // 60 segundos
 const cache = new Map()
+let authEventDispatched = false
+
+function dispatchUnauthorized(detail) {
+  if (authEventDispatched) return
+  authEventDispatched = true
+  window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail }))
+}
+
+function shouldTreat403AsAuthError(token, json) {
+  if (!token) return false
+  if (isTokenExpired(token)) return true
+
+  const code = String(json?.errorCode ?? json?.code ?? '').toLowerCase()
+  const message = String(json?.message ?? '').toLowerCase()
+
+  const authCodePatterns = ['token', 'jwt', 'session', 'sesion', 'unauthorized', 'auth']
+  const authMessagePatterns = ['token', 'jwt', 'session', 'sesion', 'expir', 'caduc', 'unauthorized', 'forbidden']
+
+  return (
+    authCodePatterns.some((pattern) => code.includes(pattern)) &&
+    authMessagePatterns.some((pattern) => message.includes(pattern))
+  )
+}
 
 function getCached(path) {
   const entry = cache.get(path)
@@ -32,6 +57,7 @@ export function setAccessToken(token) {
   if (previousToken !== token) {
     clearCache()
   }
+  authEventDispatched = false
   localStorage.setItem(TOKEN_STORAGE_KEY, token)
 }
 
@@ -44,6 +70,19 @@ export function clearAccessToken() {
 async function request(path, options = {}) {
   const method = (options.method ?? 'GET').toUpperCase()
   const token = getAccessToken()
+
+  const isAuthEndpoint = path.startsWith('/auth')
+
+  // Evita solicitar al backend con un token ya expirado.
+  if (!isAuthEndpoint && token && isTokenExpired(token)) {
+    clearAccessToken()
+    clearCache()
+    dispatchUnauthorized({ reason: 'session_expired', status: 401 })
+    const expiredError = new Error('Tu sesion ha expirado. Inicia sesion de nuevo.')
+    expiredError.code = 'TOKEN_EXPIRED'
+    expiredError.status = 401
+    throw expiredError
+  }
 
   // Devolver desde caché si es GET y hay entrada válida
   if (method === 'GET') {
@@ -66,16 +105,10 @@ async function request(path, options = {}) {
   const json = hasBody ? await response.json() : null
 
   if (!response.ok) {
-    if (response.status === 401) {
-      const isAuthEndpoint = path.startsWith('/auth')
-      if (!isAuthEndpoint) {
-        clearAccessToken()
-        clearCache()
-        // Enviar evento con detalles
-        window.dispatchEvent(new CustomEvent('auth:unauthorized', {
-          detail: { reason: 'session_expired', status: 401 }
-        }))
-      }
+    if (!isAuthEndpoint && (response.status === 401 || (response.status === 403 && shouldTreat403AsAuthError(token, json)))) {
+      clearAccessToken()
+      clearCache()
+      dispatchUnauthorized({ reason: 'session_expired', status: response.status })
     }
     const error = new Error(json?.message || `Error ${response.status} en la solicitud`)
     error.code = json?.errorCode || json?.code || `HTTP_${response.status}`
