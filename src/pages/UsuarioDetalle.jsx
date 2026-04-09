@@ -215,6 +215,7 @@ function UsuarioDetalle() {
                 <div className="flex flex-col gap-2">
                   {modulosDisponibles.map(({ id: mid, label, icono: Icono }) => {
                     const activo = modulosIds.includes(mid);
+                    const IconComponent = Icono;
                     return (
                       <button
                         key={mid}
@@ -223,7 +224,7 @@ function UsuarioDetalle() {
                           ${activo ? "border-purple-400 bg-purple-50 text-purple-700" : "border-gray-200 bg-white text-gray-500 hover:border-purple-200"}`}
                       >
                         <div className="flex items-center gap-3">
-                          <Icono size={16} weight="fill" className={activo ? "text-purple-600" : "text-gray-400"} />
+                          <IconComponent size={16} weight="fill" className={activo ? "text-purple-600" : "text-gray-400"} />
                           {label}
                         </div>
                         <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import MainContainer from "../Components/MainContainer";
 import TopCuadrillas from "../Components/dashboard/TopCuadrillas";
 import EstadoReportes from "../Components/dashboard/EstadoReportes";

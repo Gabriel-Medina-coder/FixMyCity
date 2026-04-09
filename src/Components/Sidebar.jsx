@@ -7,7 +7,7 @@ import {
   SignOut,
 } from "@phosphor-icons/react";
 import { NavLink } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { useToast } from "../hooks/useToast";
 import { hasModuleAccess, MODULES } from "../constants/routePermissions";
 import LogoutModal from "./LogoutModal";
@@ -51,7 +51,7 @@ const NAV_ITEM_DEFINITIONS = [
   },
 ];
 
-function Sidebar({ extraActions }) {
+function Sidebar({ sidebarActions, extraActions }) {
   const { logout, user } = useAuth();
   const { success } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
@@ -123,14 +123,17 @@ function Sidebar({ extraActions }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          {extraActions && (
+          {(sidebarActions ?? extraActions) && (
             <div className="flex flex-col gap-1 pb-2 border-b border-gray-100">
-              {extraActions}
+              {sidebarActions ?? extraActions}
             </div>
           )}
 
           <button
             onClick={() => setModalOpen(true)}
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="Abrir confirmación para cerrar sesión"
             className="flex items-center w-full gap-3 px-3 py-3 text-sm font-semibold text-red-500 transition-colors rounded-xl hover:bg-red-50"
           >
             <SignOut size={22} weight="fill" className="flex-shrink-0" />

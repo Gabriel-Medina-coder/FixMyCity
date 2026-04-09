@@ -4,7 +4,7 @@ import Paginacion from "../Components/Paginacion";
 import AsyncState from "../Components/AsyncState";
 import { Warning, Eye, FunnelSimple, FilePdf, X } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { useToast } from "../hooks/useToast";
 import { reportesApi } from "../api/reportes";
 import { exportablesApi } from "../api/exportables";
@@ -412,9 +412,19 @@ function Reportes() {
     setBuscar("");
     setFiltro("Todos");
     setMostrarFiltro(false);
+    setPagina(1);
   };
 
-  useEffect(() => { setPagina(1); }, [buscar, filtro]);
+  const handleBuscarChange = (value) => {
+    setBuscar(value);
+    setPagina(1);
+  };
+
+  const handleFiltroChange = (value) => {
+    setFiltro(value);
+    setMostrarFiltro(false);
+    setPagina(1);
+  };
 
   useEffect(() => {
     loadReportes();
@@ -434,7 +444,7 @@ function Reportes() {
 
   return (
     <>
-      <MainContainer searchValue={buscar} onSearch={setBuscar}>
+      <MainContainer searchValue={buscar} onSearch={handleBuscarChange}>
         <div className="flex flex-col h-full gap-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -465,7 +475,7 @@ function Reportes() {
                     {FILTRO_OPCIONES.map(({ valor, label }) => (
                       <button
                         key={valor}
-                        onClick={() => { setFiltro(valor); setMostrarFiltro(false); }}
+                        onClick={() => handleFiltroChange(valor)}
                         className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-gray-50
                           ${filtro === valor ? "font-semibold text-purple-600 bg-purple-50" : "text-gray-700"}`}
                       >

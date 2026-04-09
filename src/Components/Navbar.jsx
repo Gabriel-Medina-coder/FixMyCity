@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bell, MagnifyingGlass } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { notificacionesApi } from "../api/notificaciones";
 
 function Navbar({ searchValue, onSearch }) {
@@ -23,11 +23,15 @@ function Navbar({ searchValue, onSearch }) {
     : "??";
 
   return (
-    <header className="flex items-center flex-shrink-0 gap-4 px-6 py-3 bg-white shadow-xl rounded-2xl">
+    <header className="flex items-center flex-shrink-0 gap-4 px-6 py-3 bg-white shadow-xl rounded-2xl min-h-[4.5rem]">
       {onSearch && (
         <div className="flex items-center flex-1 gap-3 px-4 py-2 border border-gray-300 rounded-full focus-within:border-purple-400 transition-colors bg-white">
+          <label htmlFor="global-search" className="sr-only">
+            Buscar en la página
+          </label>
           <MagnifyingGlass size={16} weight="bold" className="flex-shrink-0 text-gray-400" />
           <input
+            id="global-search"
             type="text"
             value={searchValue}
             onChange={(e) => onSearch(e.target.value)}
@@ -37,10 +41,13 @@ function Navbar({ searchValue, onSearch }) {
         </div>
       )}
 
-      <div className={onSearch ? "" : "ml-auto"} />
+      <div className={onSearch ? "" : "ml-auto"} aria-hidden="true" />
 
       <button
         onClick={() => navigate("/notificaciones")}
+        type="button"
+        aria-label="Ir a notificaciones"
+        title="Notificaciones"
         className="relative flex items-center justify-center flex-shrink-0 transition-colors border border-gray-300 rounded-full w-9 h-9 hover:bg-gray-100"
       >
         <Bell size={18} weight="fill" className="text-gray-800" />
@@ -57,7 +64,7 @@ function Navbar({ searchValue, onSearch }) {
         <div className="flex items-center justify-center flex-shrink-0 w-9 h-9 bg-purple-600 rounded-full">
           <span className="text-xs font-bold text-white">{initials}</span>
         </div>
-        <span className="text-sm font-medium text-gray-800">
+        <span className="text-sm font-medium text-gray-800 truncate max-w-40">
           {user?.username ?? ""}
         </span>
       </div>

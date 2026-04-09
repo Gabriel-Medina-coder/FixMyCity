@@ -216,6 +216,7 @@ function RegistrarAdmin() {
               <div className="flex flex-col gap-2">
                 {modulosDisponibles.map(({ id, label, icono: Icono }) => {
                   const activo = modulos.includes(id);
+                  const IconComponent = Icono;
                   return (
                     <button
                       key={id}
@@ -225,7 +226,7 @@ function RegistrarAdmin() {
                         ${activo ? "border-purple-500 bg-purple-50 text-purple-700" : "border-gray-200 bg-white text-gray-700 hover:border-purple-300"}`}
                     >
                       <div className="flex items-center gap-3">
-                        <Icono size={18} weight="fill" className={activo ? "text-purple-600" : "text-gray-500"} />
+                        <IconComponent size={18} weight="fill" className={activo ? "text-purple-600" : "text-gray-500"} />
                         {label}
                       </div>
                       <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${activo ? "bg-purple-600 border-purple-600" : "border-gray-300"}`}>

@@ -43,6 +43,7 @@ function ErrorModal({ mensaje, onClose }) {
 }
 
 function ConfirmModal({ onClose, onConfirm, icono: Icono, iconoBg, iconoColor, linea1, nombre, linea2, loading }) {
+  const IconComponent = Icono;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
@@ -51,7 +52,7 @@ function ConfirmModal({ onClose, onConfirm, icono: Icono, iconoBg, iconoColor, l
           <X size={20} weight="bold" />
         </button>
         <div className={`flex items-center justify-center w-16 h-16 ${iconoBg} rounded-full`}>
-          <Icono size={32} weight="fill" className={iconoColor} />
+          <IconComponent size={32} weight="fill" className={iconoColor} />
         </div>
         <div className="flex flex-col items-center gap-1 text-center">
           <p className="text-lg font-bold text-gray-900">{linea1}</p>

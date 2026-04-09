@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { authApi } from "../api/auth";
 import { clearCache, clearAccessToken, getAccessToken, setAccessToken } from "../api/client";
@@ -6,8 +6,7 @@ import { modulosApi } from "../api/modulos";
 import { useToast } from "../hooks/useToast";
 import { decodeJwt, isTokenExpired } from "../utils/jwtHelpers";
 import { normalizeUserModules } from "../constants/routePermissions";
-
-const AuthContext = createContext(null);
+import { AuthContext } from "./authContextStore";
 
 async function fetchModulesForAdmin(username) {
   try {
@@ -135,6 +134,3 @@ export function AuthProvider({ children }) {
   );
 }
 
-export function useAuth() {
-  return useContext(AuthContext);
-}

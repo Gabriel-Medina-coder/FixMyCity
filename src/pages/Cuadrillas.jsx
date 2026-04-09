@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
@@ -31,15 +31,31 @@ function Cuadrillas() {
   const [mostrarFiltro, setMostrarFiltro] = useState(false);
   const [pagina, setPagina] = useState(1);
 
-  useEffect(() => { setPagina(1); }, [buscar, filtro]);
+  const handleBuscarChange = (value) => {
+    setBuscar(value);
+    setPagina(1);
+  };
+
+  const handleFiltroChange = (value) => {
+    setFiltro(value);
+    setMostrarFiltro(false);
+    setPagina(1);
+  };
+
+  const cargarCuadrillas = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await cuadrillasApi.getAll();
+      const d = res?.data;
+      setCuadrillas(Array.isArray(d) ? d : (d?.content ?? []));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    setLoading(true);
-    cuadrillasApi
-      .getAll()
-      .then((res) => { const d = res?.data; setCuadrillas(Array.isArray(d) ? d : (d?.content ?? [])); })
-      .finally(() => setLoading(false));
-  }, [location.key]);
+    cargarCuadrillas();
+  }, [cargarCuadrillas, location.key]);
 
   const filtradas = cuadrillas.filter((c) => {
     const coincideEstado = filtro === "Todos" || c.status === filtro;
@@ -66,7 +82,7 @@ function Cuadrillas() {
   );
 
   return (
-    <MainContainer sidebarActions={sidebarActions} searchValue={buscar} onSearch={setBuscar}>
+      <MainContainer sidebarActions={sidebarActions} searchValue={buscar} onSearch={handleBuscarChange}>
       <div className="flex flex-col h-full gap-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -88,7 +104,7 @@ function Cuadrillas() {
                 {FILTRO_OPCIONES.map(({ valor, label }) => (
                   <button
                     key={valor}
-                    onClick={() => { setFiltro(valor); setMostrarFiltro(false); }}
+                    onClick={() => handleFiltroChange(valor)}
                     className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-gray-50
                       ${filtro === valor ? "font-semibold text-purple-600 bg-purple-50" : "text-gray-700"}`}
                   >
