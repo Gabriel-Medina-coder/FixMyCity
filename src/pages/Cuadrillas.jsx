@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
-import { UsersThree, Eye, Pencil, FunnelSimple, Plus } from "@phosphor-icons/react";
+import { UsersThree, Eye, Pencil, FunnelSimple, Plus, Pause, CheckCircle, X } from "@phosphor-icons/react";
 import { cuadrillasApi } from "../api/cuadrillas";
+import { useToast } from "../hooks/useToast";
 
 const POR_PAGINA = 10;
 
@@ -21,15 +22,48 @@ const FILTRO_OPCIONES = [
   { valor: "PAUSED",   label: "Pausado" },
 ];
 
+function ConfirmModal({ onClose, onConfirm, loading, icono: Icono, iconoBg, iconoColor, titulo, descripcion, nombre, textoBoton, botonBg, botonHover }) {
+  const IconComponent = Icono;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
+        <button onClick={onClose} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
+          <X size={20} weight="bold" />
+        </button>
+        <div className={`flex items-center justify-center w-16 h-16 ${iconoBg} rounded-full`}>
+          <IconComponent size={32} weight="fill" className={iconoColor} />
+        </div>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <h2 className="text-lg font-bold text-gray-900">{titulo}</h2>
+          <p className="text-sm text-gray-600">{descripcion}</p>
+          <p className="text-base font-bold text-purple-600">[{nombre}]</p>
+        </div>
+        <div className="flex w-full gap-3">
+          <button onClick={onClose} disabled={loading} className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50">
+            Cancelar
+          </button>
+          <button onClick={onConfirm} disabled={loading} className={`flex-1 py-3 text-sm font-semibold text-white shadow-md rounded-2xl disabled:opacity-50 ${botonBg} ${botonHover}`}>
+            {loading ? "..." : textoBoton}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Cuadrillas() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { success, error: showError } = useToast();
   const [cuadrillas, setCuadrillas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [buscar, setBuscar] = useState("");
   const [filtro, setFiltro] = useState("Todos");
   const [mostrarFiltro, setMostrarFiltro] = useState(false);
   const [pagina, setPagina] = useState(1);
+  const [modalAccion, setModalAccion] = useState(null);
+  const [accionando, setAccionando] = useState(false);
 
   const handleBuscarChange = (value) => {
     setBuscar(value);
@@ -40,6 +74,36 @@ function Cuadrillas() {
     setFiltro(value);
     setMostrarFiltro(false);
     setPagina(1);
+  };
+
+  const abrirAccion = (squad, accion) => {
+    setModalAccion({ squad, accion });
+  };
+
+  const cerrarAccion = () => setModalAccion(null);
+
+  const handleConfirmarAccion = async () => {
+    if (!modalAccion) return;
+    const { squad, accion } = modalAccion;
+    setAccionando(true);
+    try {
+      if (accion === "disable") {
+        await cuadrillasApi.disable(squad.id);
+      } else {
+        await cuadrillasApi.enable(squad.id);
+      }
+
+      const nuevoStatus = accion === "disable" ? "INACTIVE" : "ACTIVE";
+      setCuadrillas((prev) => prev.map((c) => (c.id === squad.id ? { ...c, status: nuevoStatus } : c)));
+      success(accion === "disable" ? "Cuadrilla deshabilitada correctamente" : "Cuadrilla reactivada correctamente");
+      setModalAccion(null);
+    } catch (e) {
+      const msg = e.message;
+      setModalAccion(null);
+      showError(msg);
+    } finally {
+      setAccionando(false);
+    }
   };
 
   const cargarCuadrillas = useCallback(async () => {
@@ -82,6 +146,7 @@ function Cuadrillas() {
   );
 
   return (
+    <>
       <MainContainer sidebarActions={sidebarActions} searchValue={buscar} onSearch={handleBuscarChange}>
       <div className="flex flex-col h-full gap-6">
         <div className="flex items-center justify-between">
@@ -166,6 +231,23 @@ function Cuadrillas() {
                             >
                               <Pencil size={22} weight="fill" />
                             </button>
+                            {c.status === "INACTIVE" ? (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); abrirAccion(c, "enable"); }}
+                                className="text-gray-700 transition-colors hover:text-green-600"
+                                title="Reactivar"
+                              >
+                                <CheckCircle size={22} weight="fill" />
+                              </button>
+                            ) : (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); abrirAccion(c, "disable"); }}
+                                className="text-gray-700 transition-colors hover:text-yellow-500"
+                                title="Deshabilitar"
+                              >
+                                <Pause size={22} weight="fill" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -190,7 +272,27 @@ function Cuadrillas() {
           </div>
         </div>
       </div>
-    </MainContainer>
+      </MainContainer>
+
+      {modalAccion && (
+        <ConfirmModal
+          onClose={cerrarAccion}
+          onConfirm={handleConfirmarAccion}
+          loading={accionando}
+          icono={modalAccion.accion === "disable" ? Pause : CheckCircle}
+          iconoBg={modalAccion.accion === "disable" ? "bg-yellow-100" : "bg-green-100"}
+          iconoColor={modalAccion.accion === "disable" ? "text-yellow-500" : "text-green-600"}
+          titulo={modalAccion.accion === "disable" ? "¿Deshabilitar cuadrilla?" : "¿Reactivar cuadrilla?"}
+          descripcion={modalAccion.accion === "disable"
+            ? "Pasará a estado inactivo y no podrá seleccionarse para nuevas asignaciones."
+            : "Volverá a estar activa y podrá seleccionarse nuevamente."}
+          nombre={modalAccion.squad.name ?? `Cuadrilla ${modalAccion.squad.id}`}
+          textoBoton={modalAccion.accion === "disable" ? "Deshabilitar" : "Reactivar"}
+          botonBg={modalAccion.accion === "disable" ? "bg-yellow-500" : "bg-green-500"}
+          botonHover={modalAccion.accion === "disable" ? "hover:bg-yellow-600" : "hover:bg-green-600"}
+        />
+      )}
+    </>
   );
 }
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
 import {
-  ArrowLeft, Trash, MagnifyingGlass, Plus, UsersThree, Warning, X, UserMinus, UserPlus, Crown,
+  ArrowLeft, Trash, MagnifyingGlass, Plus, UsersThree, Warning, X, UserMinus, UserPlus, Crown, Pause, CheckCircle,
 } from "@phosphor-icons/react";
 import logoStarSoft from "../assets/StarSoft.png";
 import { cuadrillasApi } from "../api/cuadrillas";
@@ -86,6 +86,8 @@ function EditarCuadrilla() {
   const [modalAgregar, setModalAgregar] = useState(null);
   const [modalLider, setModalLider] = useState(null);
   const [modalBorrarCuadrilla, setModalBorrarCuadrilla] = useState(false);
+  const [modalDeshabilitarCuadrilla, setModalDeshabilitarCuadrilla] = useState(false);
+  const [modalReactivarCuadrilla, setModalReactivarCuadrilla] = useState(false);
   const [cuadrillaLlena, setCuadrillaLlena] = useState(false);
   const [error, setError] = useState("");
   const [modalError, setModalError] = useState("");
@@ -161,6 +163,40 @@ function EditarCuadrilla() {
       navigate("/cuadrillas");
     } catch (e) {
       setModalBorrarCuadrilla(false);
+      const msg = e.message;
+      setModalError(msg);
+      showError(msg);
+    } finally {
+      setAccionando(false);
+    }
+  };
+
+  const handleConfirmarDeshabilitarCuadrilla = async () => {
+    setAccionando(true);
+    try {
+      await cuadrillasApi.disable(id);
+      await cargarDatos();
+      success("Cuadrilla deshabilitada correctamente");
+      setModalDeshabilitarCuadrilla(false);
+    } catch (e) {
+      setModalDeshabilitarCuadrilla(false);
+      const msg = e.message;
+      setModalError(msg);
+      showError(msg);
+    } finally {
+      setAccionando(false);
+    }
+  };
+
+  const handleConfirmarReactivarCuadrilla = async () => {
+    setAccionando(true);
+    try {
+      await cuadrillasApi.enable(id);
+      await cargarDatos();
+      success("Cuadrilla reactivada correctamente");
+      setModalReactivarCuadrilla(false);
+    } catch (e) {
+      setModalReactivarCuadrilla(false);
       const msg = e.message;
       setModalError(msg);
       showError(msg);
@@ -245,6 +281,25 @@ function EditarCuadrilla() {
               <span className={`px-5 py-2 rounded-full text-sm font-bold ${STATUS_BADGE[cuadrilla?.status] ?? "bg-gray-200 text-gray-700"}`}>
                 {STATUS_LABEL[cuadrilla?.status] ?? cuadrilla?.status}
               </span>
+              {cuadrilla?.status === "INACTIVE" ? (
+                <button
+                  onClick={() => setModalReactivarCuadrilla(true)}
+                  disabled={accionando}
+                  className="flex items-center justify-center w-9 h-9 rounded-full bg-green-100 text-green-600 hover:bg-green-200 transition-colors disabled:opacity-40"
+                  title="Reactivar cuadrilla"
+                >
+                  <CheckCircle size={18} weight="fill" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => setModalDeshabilitarCuadrilla(true)}
+                  disabled={accionando}
+                  className="flex items-center justify-center w-9 h-9 rounded-full bg-yellow-100 text-yellow-500 hover:bg-yellow-200 transition-colors disabled:opacity-40"
+                  title="Deshabilitar cuadrilla"
+                >
+                  <Pause size={18} weight="fill" />
+                </button>
+              )}
               <button
                 onClick={() => setModalBorrarCuadrilla(true)}
                 disabled={accionando}
@@ -426,6 +481,32 @@ function EditarCuadrilla() {
           linea1="¿Eliminar la cuadrilla"
           nombre={cuadrilla?.name ?? `Cuadrilla ${id}`}
           linea2="permanentemente?"
+        />
+      )}
+      {modalDeshabilitarCuadrilla && (
+        <ConfirmModal
+          onClose={() => setModalDeshabilitarCuadrilla(false)}
+          onConfirm={handleConfirmarDeshabilitarCuadrilla}
+          loading={accionando}
+          icono={Pause}
+          iconoBg="bg-yellow-100"
+          iconoColor="text-yellow-500"
+          linea1="¿Deshabilitar la cuadrilla"
+          nombre={cuadrilla?.name ?? `Cuadrilla ${id}`}
+          linea2="temporalmente?"
+        />
+      )}
+      {modalReactivarCuadrilla && (
+        <ConfirmModal
+          onClose={() => setModalReactivarCuadrilla(false)}
+          onConfirm={handleConfirmarReactivarCuadrilla}
+          loading={accionando}
+          icono={CheckCircle}
+          iconoBg="bg-green-100"
+          iconoColor="text-green-600"
+          linea1="¿Reactivar la cuadrilla"
+          nombre={cuadrilla?.name ?? `Cuadrilla ${id}`}
+          linea2="para volver a usarla?"
         />
       )}
       {modalError && (

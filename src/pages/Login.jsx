@@ -4,7 +4,7 @@ import { useAuth } from "../context/useAuth";
 import { useToast } from "../hooks/useToast";
 import { formatApiError } from "../utils/errorHelpers";
 import { LockKey, User } from "@phosphor-icons/react";
-import loginImage from "../assets/LoginImage.png";
+import loginImage from "../assets/LoginImage.svg";
 import nombreStarSoft from "../assets/StarSoftName.png";
 import logoStarSoft from "../assets/StarSoft.png";
 import logoFMC from "../assets/fixMycityPositivo.png";
