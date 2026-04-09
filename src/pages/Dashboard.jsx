@@ -29,12 +29,12 @@ function Dashboard() {
       .then(([reportsRes, squadsRes]) => {
         const toArray = (data) =>
           Array.isArray(data) ? data : (data?.content ?? data?.data ?? []);
-        setReports(toArray(reportsRes.data));
-        setSquads(toArray(squadsRes.data));
+        setReports(toArray(reportsRes?.data));
+        setSquads(toArray(squadsRes?.data));
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [verReportes, verCuadrillas]);
 
   // ── Layouts adaptativos ──────────────────────────────────
   // Solo reportes → EstadoReportes | TablaReportes (50/50)

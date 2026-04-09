@@ -7,6 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import { usuariosApi } from "../api/usuarios";
 import { modulosApi } from "../api/modulos";
+import { useToast } from "../hooks/useToast";
 import { MUNICIPIOS_MORELOS } from "../constants/municipios";
 
 const ICON_MAP = {
@@ -52,6 +53,7 @@ function ConfirmModal({ mensaje, onConfirm, onCancel }) {
 
 function RegistrarAdmin() {
   const navigate = useNavigate();
+  const { success, error: showError } = useToast();
 
   const [firstName, setFirstName]   = useState("");
   const [lastName, setLastName]     = useState("");
@@ -119,9 +121,12 @@ function RegistrarAdmin() {
         municipality,
         moduleIds: modulos,
       });
+      success("Administrador registrado correctamente");
       navigate("/usuarios");
     } catch (e) {
-      setError(e.message);
+      const msg = e.message;
+      setError(msg);
+      showError(msg);
     } finally {
       setGuardando(false);
     }

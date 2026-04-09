@@ -4,6 +4,7 @@ import Paginacion from "../Components/Paginacion";
 import { UsersThree, Eye, FunnelSimple, Plus, UserMinus, Warning, X, UserCheck } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { usuariosApi } from "../api/usuarios";
+import { useToast } from "../hooks/useToast";
 
 const POR_PAGINA = 10;
 
@@ -98,6 +99,7 @@ function ModalActivar({ usuario, onConfirm, onCancel, cargando }) {
 
 function Usuarios() {
   const navigate = useNavigate();
+  const { success, error: showError } = useToast();
   const [usuarios, setUsuarios]           = useState([]);
   const [loading, setLoading]             = useState(true);
   const [filtro, setFiltro]               = useState("Todos");
@@ -146,9 +148,12 @@ function Usuarios() {
       setUsuarios((prev) =>
         prev.map((x) => x.id === modalUsuario.id ? { ...x, status: "INACTIVE" } : x)
       );
+      success("Usuario desactivado correctamente");
       setModalUsuario(null);
     } catch (e) {
-      setError(e.message);
+      const msg = e.message;
+      setError(msg);
+      showError(msg);
       setModalUsuario(null);
     } finally {
       setDesactivando(false);
@@ -163,9 +168,12 @@ function Usuarios() {
       setUsuarios((prev) =>
         prev.map((x) => x.id === modalActivar.id ? { ...x, status: "ACTIVE" } : x)
       );
+      success("Usuario activado correctamente");
       setModalActivar(null);
     } catch (e) {
-      setError(e.message);
+      const msg = e.message;
+      setError(msg);
+      showError(msg);
       setModalActivar(null);
     } finally {
       setActivando(false);

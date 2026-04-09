@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useToast } from "../hooks/useToast";
 import MainContainer from "../Components/MainContainer";
 import {
   ArrowLeft, UsersThree, MagnifyingGlass, Plus, X, UserPlus, Warning, Crown,
@@ -95,6 +96,7 @@ function SalirModal({ onConfirm, onCancel }) {
 
 function RegistrarCuadrilla() {
   const navigate = useNavigate();
+  const { success, error: showError } = useToast();
 
   const [voluntariosDisponibles, setVoluntariosDisponibles] = useState([]);
   const [miembros, setMiembros] = useState([]);
@@ -113,8 +115,8 @@ function RegistrarCuadrilla() {
       cuadrillasApi.getVolunteers(),
       cuadrillasApi.getAll(),
     ]).then(([volsRes, squadsRes]) => {
-      const vols = (() => { const d = volsRes.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
-      const squads = (() => { const d = squadsRes.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
+      const vols = (() => { const d = volsRes?.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
+      const squads = (() => { const d = squadsRes?.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
 
       const usernamesEnCuadrilla = new Set(
         squads.flatMap((s) => (s.members ?? []).map((m) => m.username))
@@ -180,9 +182,12 @@ function RegistrarCuadrilla() {
         miembros.map((m) => m.username),
         lider?.username
       );
+      success("Cuadrilla registrada correctamente");
       navigate("/cuadrillas");
     } catch (e) {
-      setModalError(e.message);
+      const msg = e.message;
+      setModalError(msg);
+      showError(msg);
     } finally {
       setGuardando(false);
     }

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Toaster } from "sonner";
 import { AuthProvider } from "./context/AuthContext";
 import PrivateRoute from "./Components/PrivateRoute";
 import Login from "./pages/Login";
@@ -25,6 +26,13 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Toaster
+          position="top-right"
+          richColors
+          closeButton
+          theme="light"
+          expand
+        />
         <Routes>
           {/* Ruta pública — Login */}
           <Route path="/login" element={<Login />} />

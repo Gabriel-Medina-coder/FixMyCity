@@ -7,6 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import { usuariosApi } from "../api/usuarios";
 import { modulosApi } from "../api/modulos";
+import { useToast } from "../hooks/useToast";
 
 const ROLE_LABEL  = { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", CITIZEN: "Ciudadano" };
 const ROLE_BADGE  = {
@@ -44,6 +45,8 @@ function UsuarioDetalle() {
   const [modulosOrig, setModulosOrig]       = useState([]);
   const [guardando, setGuardando]           = useState(false);
   const [msgOk, setMsgOk]                   = useState("");
+
+  const { success, error: showError } = useToast();
 
   useEffect(() => {
     let usuarioCargado = null;
@@ -99,10 +102,13 @@ function UsuarioDetalle() {
     try {
       await usuariosApi.updatePermissions(usuario.id, modulosIds.map(Number).filter((n) => !isNaN(n)));
       setModulosOrig([...modulosIds]);
+      success(promoting ? "Usuario promovido a administrador" : "Permisos actualizados correctamente");
       setMsgOk(promoting ? "Usuario promovido a administrador" : "Permisos actualizados");
       setTimeout(() => setMsgOk(""), 3000);
     } catch (e) {
-      setError(e.message);
+      const msg = e.message;
+      setError(msg);
+      showError(msg);
     } finally {
       setGuardando(false);
     }

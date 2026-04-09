@@ -379,7 +379,7 @@ function Reportes() {
   useEffect(() => {
     reportesApi
       .getAll()
-      .then((res) => { const d = res.data; setReportes(Array.isArray(d) ? d : (d?.content ?? [])); })
+      .then((res) => { const d = res?.data; setReportes(Array.isArray(d) ? d : (d?.content ?? [])); })
       .finally(() => setLoading(false));
   }, []);
 

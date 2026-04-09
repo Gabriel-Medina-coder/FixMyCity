@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../hooks/useToast";
 import { LockKey, User } from "@phosphor-icons/react";
-import loginImage from "../assets/loginImage.png";
+import loginImage from "../assets/LoginImage.png";
 import nombreStarSoft from "../assets/StarSoftName.png";
 import logoStarSoft from "../assets/StarSoft.png";
 import logoFMC from "../assets/fixMycityPositivo.png";
@@ -16,6 +17,8 @@ function Login() {
 
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { success, error: showError, warning } = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,13 +27,24 @@ function Login() {
 
     try {
       await login(email, password);
+      success("¡Sesión iniciada correctamente!");
       navigate("/dashboard");
     } catch (err) {
-      setError(err.message);
+      const errorMsg = err.message || "Error al iniciar sesión";
+      setError(errorMsg);
+      showError(errorMsg);
     } finally {
       setLoading(false);
     }
   };
+
+  // Mostrar advertencia si fue redirigido por sesión expirada
+  const reason = location.state?.reason;
+  useEffect(() => {
+    if (reason === "session_expired") {
+      warning("Tu sesión expiró. Por favor, inicia sesión de nuevo.");
+    }
+  }, [reason, warning]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 min-h-screen bg-[#EFEFEF] w-full">

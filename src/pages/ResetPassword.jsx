@@ -9,6 +9,7 @@ import {
 } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
 import { authApi } from "../api/auth";
+import { useToast } from "../hooks/useToast";
 
 function ResetPassword() {
   const [password, setPassword] = useState("");
@@ -21,6 +22,7 @@ function ResetPassword() {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const { success, error: showError } = useToast();
   const resetToken = location.state?.resetToken || "";
 
   const validaciones = [
@@ -49,10 +51,13 @@ function ResetPassword() {
     setLoading(true);
     try {
       await authApi.resetPassword(resetToken, password, confirm);
+      success("Contraseña restablecida correctamente", { duration: 3000 });
       setExito(true);
       setTimeout(() => navigate("/login"), 2000);
     } catch (e) {
-      setError(e.message);
+      const msg = e.message || "Error al restablecer la contraseña";
+      setError(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }

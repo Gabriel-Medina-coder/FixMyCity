@@ -1,4 +1,5 @@
 const BASE_URL = import.meta.env.VITE_API_URL
+const TOKEN_STORAGE_KEY = 'fmc_token'
 
 // ─── Caché en memoria para GET ────────────────────────────────────────────────
 // Los datos se guardan solo mientras la pestaña está abierta.
@@ -20,11 +21,24 @@ function setCached(path, data) {
 export function clearCache() {
   cache.clear()
 }
+
+export function getAccessToken() {
+  return localStorage.getItem(TOKEN_STORAGE_KEY)
+}
+
+export function setAccessToken(token) {
+  if (!token) return
+  localStorage.setItem(TOKEN_STORAGE_KEY, token)
+}
+
+export function clearAccessToken() {
+  localStorage.removeItem(TOKEN_STORAGE_KEY)
+}
 // ──────────────────────────────────────────────────────────────────────────────
 
 async function request(path, options = {}) {
   const method = (options.method ?? 'GET').toUpperCase()
-  const token = localStorage.getItem('fmc_token')
+  const token = getAccessToken()
 
   // Devolver desde caché si es GET y hay entrada válida
   if (method === 'GET') {
@@ -50,7 +64,12 @@ async function request(path, options = {}) {
     if (response.status === 401) {
       const isAuthEndpoint = path.startsWith('/auth')
       if (!isAuthEndpoint) {
-        window.dispatchEvent(new CustomEvent('auth:unauthorized'))
+        clearAccessToken()
+        clearCache()
+        // Enviar evento con detalles
+        window.dispatchEvent(new CustomEvent('auth:unauthorized', {
+          detail: { reason: 'session_expired', status: 401 }
+        }))
       }
     }
     const error = new Error(json?.message || `Error ${response.status} en la solicitud`)
@@ -60,14 +79,20 @@ async function request(path, options = {}) {
   }
 
   // Guardar en caché solo respuestas GET exitosas
+  const payload = {
+    data: json?.data ?? json,
+    message: json?.message,
+    status: json?.status ?? response.status,
+  }
+
   if (method === 'GET') {
-    setCached(path, json)
+    setCached(path, payload)
   } else {
     // Cualquier mutación invalida todo el caché
     clearCache()
   }
 
-  return json
+  return payload
 }
 
 export const api = {
@@ -77,3 +102,5 @@ export const api = {
   patch:  (path, body)  => request(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
   delete: (path)        => request(path, { method: 'DELETE' }),
 }
+
+

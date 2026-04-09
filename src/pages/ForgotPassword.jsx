@@ -3,12 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { Envelope, ArrowRight, LockKeyOpen } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
 import { authApi } from "../api/auth";
+import { useToast } from "../hooks/useToast";
 
 function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const { success, error: showError } = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -16,9 +18,12 @@ function ForgotPassword() {
     setLoading(true);
     try {
       await authApi.forgotPassword(email);
+      success("Revisa tu correo para continuar", { duration: 3000 });
       navigate("/verify-code", { state: { email } });
     } catch (e) {
-      setError(e.message);
+      const msg = e.message || "Error al enviar el correo";
+      setError(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }

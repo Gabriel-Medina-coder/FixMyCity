@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { EnvelopeSimple, CheckCircle, ArrowRight } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
 import { authApi } from "../api/auth";
+import { useToast } from "../hooks/useToast";
 
 const maskEmail = (email) => {
   if (!email) return "";
@@ -18,6 +19,7 @@ function VerifyCode() {
   const inputs = useRef([]);
   const navigate = useNavigate();
   const location = useLocation();
+  const { success, error: showError, info } = useToast();
   const email = location.state?.email || "";
 
   const handleChange = (value, index) => {
@@ -46,10 +48,13 @@ function VerifyCode() {
     setLoading(true);
     try {
       const res = await authApi.verifyResetCode(email, codigoCompleto);
-      const { resetToken } = res.data;
+      const { resetToken } = res?.data ?? {};
+      success("Código validado correctamente", { duration: 2000 });
       navigate("/reset-password", { state: { resetToken } });
     } catch (e) {
-      setError(e.message);
+      const msg = e.message || "Código inválido";
+      setError(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }
@@ -59,6 +64,7 @@ function VerifyCode() {
     setReenv(true);
     try {
       await authApi.forgotPassword(email);
+      info("Código reenviado a tu correo", { duration: 3000 });
     } finally {
       setTimeout(() => setReenv(false), 3000);
     }

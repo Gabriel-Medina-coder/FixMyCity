@@ -6,6 +6,7 @@ import {
 } from "@phosphor-icons/react";
 import logoStarSoft from "../assets/StarSoft.png";
 import { cuadrillasApi } from "../api/cuadrillas";
+import { useToast } from "../hooks/useToast";
 
 const MAX_MIEMBROS = 5;
 const ROL_LABEL = { LEADER: "Líder", MEMBER: "Voluntario" };
@@ -73,6 +74,7 @@ function ConfirmModal({ onClose, onConfirm, icono: Icono, iconoBg, iconoColor, l
 function EditarCuadrilla() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { success, error: showError } = useToast();
 
   const [cuadrilla, setCuadrilla] = useState(null);
   const [voluntarios, setVoluntarios] = useState([]);
@@ -93,7 +95,7 @@ function EditarCuadrilla() {
       cuadrillasApi.getAll(),
       cuadrillasApi.getAvailableVolunteers(id).catch((e) => ({ error: e })),
     ]).then(([squadsRes, volsRes]) => {
-      const list = Array.isArray(squadsRes.data) ? squadsRes.data : (squadsRes.data?.content ?? []);
+      const list = Array.isArray(squadsRes?.data) ? squadsRes.data : (squadsRes?.data?.content ?? []);
       const found = list.find((c) => String(c.id) === String(id));
       if (!found) setError("Cuadrilla no encontrada");
       else setCuadrilla(found);
@@ -120,10 +122,13 @@ function EditarCuadrilla() {
     try {
       await cuadrillasApi.removeMember(id, modalEliminar.userId);
       await cargarDatos();
+      success("Miembro removido de la cuadrilla");
       setModalEliminar(null);
     } catch (e) {
       setModalEliminar(null);
-      setModalError(e.message);
+      const msg = e.message;
+      setModalError(msg);
+      showError(msg);
     } finally {
       setAccionando(false);
     }
@@ -135,10 +140,13 @@ function EditarCuadrilla() {
     try {
       await cuadrillasApi.addMember(id, modalAgregar.username);
       await cargarDatos();
+      success("Miembro agregado a la cuadrilla");
       setModalAgregar(null);
     } catch (e) {
       setModalAgregar(null);
-      setModalError(e.message);
+      const msg = e.message;
+      setModalError(msg);
+      showError(msg);
     } finally {
       setAccionando(false);
     }
@@ -148,10 +156,13 @@ function EditarCuadrilla() {
     setAccionando(true);
     try {
       await cuadrillasApi.deleteSquad(id);
+      success("Cuadrilla eliminada correctamente");
       navigate("/cuadrillas");
     } catch (e) {
       setModalBorrarCuadrilla(false);
-      setModalError(e.message);
+      const msg = e.message;
+      setModalError(msg);
+      showError(msg);
     } finally {
       setAccionando(false);
     }
@@ -163,10 +174,13 @@ function EditarCuadrilla() {
     try {
       await cuadrillasApi.changeLeader(id, modalLider.username);
       await cargarDatos();
+      success("Líder de cuadrilla actualizado");
       setModalLider(null);
     } catch (e) {
       setModalLider(null);
-      setModalError(e.message);
+      const msg = e.message;
+      setModalError(msg);
+      showError(msg);
     } finally {
       setAccionando(false);
     }

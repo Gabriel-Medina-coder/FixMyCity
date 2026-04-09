@@ -37,7 +37,7 @@ function Cuadrillas() {
     setLoading(true);
     cuadrillasApi
       .getAll()
-      .then((res) => { const d = res.data; setCuadrillas(Array.isArray(d) ? d : (d?.content ?? [])); })
+      .then((res) => { const d = res?.data; setCuadrillas(Array.isArray(d) ? d : (d?.content ?? [])); })
       .finally(() => setLoading(false));
   }, [location.key]);
 

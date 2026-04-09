@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { notificacionesApi } from "../api/notificaciones";
 import { aplicacionesApi } from "../api/aplicaciones";
+import { useToast } from "../hooks/useToast";
 
 const POR_PAGINA = 10;
 
@@ -59,6 +60,7 @@ function formatFecha(isoString) {
 
 function Notificaciones() {
   const { user } = useAuth();
+  const { success, error: showError } = useToast();
   const [notificaciones, setNotificaciones] = useState([]);
   const [loading, setLoading]               = useState(true);
   const [buscar, setBuscar]                 = useState("");
@@ -79,7 +81,7 @@ function Notificaciones() {
 
   useEffect(() => {
     notificacionesApi.getAll()
-      .then((res) => { const d = res.data; setNotificaciones(Array.isArray(d) ? d : (d?.content ?? [])); })
+      .then((res) => { const d = res?.data; setNotificaciones(Array.isArray(d) ? d : (d?.content ?? [])); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -116,8 +118,9 @@ function Notificaciones() {
     try {
       await notificacionesApi.markAllRead();
       setNotificaciones((prev) => prev.map((x) => ({ ...x, read: true })));
+      success("Todas las notificaciones marcadas como leídas");
     } catch {
-      //
+      showError("Error al marcar como leídas");
     }
   };
 
@@ -126,15 +129,17 @@ function Notificaciones() {
     try {
       if (aprobar) {
         await aplicacionesApi.approve(appId);
+        success("Postulación aprobada");
       } else {
         await aplicacionesApi.reject(appId);
+        success("Postulación rechazada");
       }
       try { await notificacionesApi.markAsRead(notifId); } catch { /* silent */ }
       setNotificaciones((prev) =>
         prev.map((x) => x.id === notifId ? { ...x, read: true, _resolved: true } : x)
       );
     } catch (err) {
-      console.error("Error al resolver postulación:", err.message);
+      showError(err.message || "Error al resolver postulación");
     } finally {
       setProcesando((prev) => ({ ...prev, [notifId]: false }));
     }

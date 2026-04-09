@@ -15,6 +15,7 @@ import {
 import { jsPDF } from "jspdf";
 import { reportesApi } from "../api/reportes";
 import { api } from "../api/client";
+import { useToast } from "../hooks/useToast";
 import { useAuth } from "../context/AuthContext";
 import logoFMC from "../assets/fixMycityPositivo.png";
 
@@ -233,6 +234,7 @@ function ReporteDetalle() {
   const navigate = useNavigate();
   const { id } = useParams();
   const { user } = useAuth();
+  const { success, error: showError } = useToast();
 
   const [reporte, setReporte] = useState(null);
   const [squads, setSquads] = useState([]);
@@ -248,8 +250,8 @@ function ReporteDetalle() {
       api.get("/squads").catch(() => ({ data: [] })),
     ])
       .then(([reporteRes, squadsRes]) => {
-        setReporte(reporteRes.data);
-        const sd = squadsRes.data;
+        setReporte(reporteRes?.data);
+        const sd = squadsRes?.data;
         const all = Array.isArray(sd) ? sd : (sd?.content ?? []);
         setSquads(all.filter((s) => s.status === "ACTIVE"));
       })
@@ -263,9 +265,12 @@ function ReporteDetalle() {
     try {
       await reportesApi.assign(Number(id), squad.id);
       const res = await reportesApi.getById(id);
-      setReporte(res.data);
+      setReporte(res?.data);
+      success("Reporte asignado a la cuadrilla");
     } catch (e) {
-      setError(e.message);
+      const msg = e.message;
+      setError(msg);
+      showError(msg);
     } finally {
       setAsignando(false);
     }

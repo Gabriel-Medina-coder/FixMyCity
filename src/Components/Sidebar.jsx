@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../hooks/useToast";
 import LogoutModal from "./LogoutModal";
 import logoStarSoft from "../assets/StarSoft.png";
 import nombreStarSoft from "../assets/StarSoftName.png";
@@ -22,7 +23,17 @@ const ALL_NAV_ITEMS = [
 
 function Sidebar({ extraActions }) {
   const { logout, user } = useAuth();
+  const { success } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
+
+  const handleConfirmLogout = async () => {
+    try {
+      await logout();
+      success("Sesión cerrada correctamente");
+    } catch (err) {
+      console.error("Error during logout:", err);
+    }
+  };
 
   // SUPER_ADMIN or users without a modules list see everything.
   // Dashboard siempre visible para todos los roles.
@@ -32,9 +43,6 @@ function Sidebar({ extraActions }) {
         label === "Dashboard" || label === "Notificaciones" || user.modules.includes(label)
       );
 
-  const handleConfirmLogout = () => {
-    logout();
-  };
 
   return (
     <>
