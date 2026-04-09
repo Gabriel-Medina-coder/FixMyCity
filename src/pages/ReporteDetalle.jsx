@@ -12,7 +12,6 @@ import {
   PlusCircle,
   FilePdf,
 } from "@phosphor-icons/react";
-import { jsPDF } from "jspdf";
 import { reportesApi } from "../api/reportes";
 import { api } from "../api/client";
 import { useToast } from "../hooks/useToast";
@@ -139,6 +138,7 @@ async function urlToBase64(url) {
 }
 
 async function generarPDF(reporte) {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const PH = doc.internal.pageSize.getHeight();

@@ -1,17 +1,8 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { FilePdf } from "@phosphor-icons/react";
-import { jsPDF } from "jspdf";
 import logoFMC from "../../assets/fixMycityPositivo.png";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from "recharts";
+
+const EstadoReportesChart = lazy(() => import("./EstadoReportesChart"));
 
 const STATUS_CONFIG = {
   REGISTERED:   { label: "Registrado",   color: "#60a5fa" },
@@ -35,6 +26,7 @@ async function urlToBase64(url) {
 }
 
 async function generarEstadisticasPDF(data, total) {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W   = doc.internal.pageSize.getWidth();
   const PH  = doc.internal.pageSize.getHeight();
@@ -198,42 +190,9 @@ function EstadoReportes({ reports = [], loading }) {
             <span className="text-sm text-gray-400">Sin datos</span>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={data}
-              margin={{ top: 5, right: 10, left: -20, bottom: 5 }}
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke="#f0f0f0"
-              />
-              <XAxis
-                dataKey="estado"
-                tick={{ fontSize: 12, fill: "#6b7280" }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: "#9ca3af" }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                cursor={{ fill: "#f3f4f6" }}
-                contentStyle={{
-                  borderRadius: "12px",
-                  border: "none",
-                  boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
-                }}
-              />
-              <Bar dataKey="cantidad" radius={[8, 8, 8, 8]} maxBarSize={50}>
-                {data.map((entry, index) => (
-                  <Cell key={index} fill={entry.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-gray-400">Cargando gráfica...</div>}>
+            <EstadoReportesChart data={data} />
+          </Suspense>
         )}
       </div>
 

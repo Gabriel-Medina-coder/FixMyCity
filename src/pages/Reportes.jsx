@@ -9,8 +9,6 @@ import { useToast } from "../hooks/useToast";
 import { reportesApi } from "../api/reportes";
 import { exportablesApi } from "../api/exportables";
 import { formatApiError } from "../utils/errorHelpers";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import { MUNICIPIOS_MORELOS } from "../constants/municipios";
 import logoFMC from "../assets/fixMycityPositivo.png";
 
@@ -59,6 +57,11 @@ async function urlToBase64(url) {
 }
 
 async function generarReporteGeneral({ summary, squadStats, reports, municipality, startDate, endDate }) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const PURPLE   = [161, 77, 160];
