@@ -1,25 +1,23 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { authApi } from "../api/auth";
-import { api, clearCache, clearAccessToken, getAccessToken, setAccessToken } from "../api/client";
+import { clearCache, clearAccessToken, getAccessToken, setAccessToken } from "../api/client";
+import { modulosApi } from "../api/modulos";
 import { useToast } from "../hooks/useToast";
+import { decodeJwt, isTokenExpired } from "../utils/jwtHelpers";
+import { normalizeUserModules } from "../constants/routePermissions";
 
 const AuthContext = createContext(null);
 
-function decodeJwt(token) {
-  const payload = token.split(".")[1];
-  const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
-  return JSON.parse(atob(base64));
-}
-
-function isTokenExpired(token) {
-  if (!token) return true;
+async function fetchModulesForAdmin(username) {
   try {
-    const claims = decodeJwt(token);
-    const expirationTime = claims.exp * 1000; // convert to milliseconds
-    return Date.now() >= expirationTime;
-  } catch {
-    return true;
+    const response = await modulosApi.getByUser(username);
+    const rawModules = Array.isArray(response?.data) ? response.data : [];
+    return normalizeUserModules(rawModules);
+  } catch (err) {
+    console.error("Error fetching modules:", err);
+    // Bloquear acceso a modulos restringidos si no se puede confirmar permisos.
+    return [];
   }
 }
 
@@ -31,25 +29,43 @@ export function AuthProvider({ children }) {
 
   // Inicializar usuario desde el token persistido en localStorage
   useEffect(() => {
-    const token = getAccessToken();
-    if (token && !isTokenExpired(token)) {
-      try {
-        const claims = decodeJwt(token);
-        const userData = {
-          username: claims.sub,
-          userId: claims.userId,
-          role: claims.role,
-          modules: null,
-        };
-        setUser(userData);
-      } catch (err) {
-        console.error("Error decoding token:", err);
+    const initializeUser = async () => {
+      const token = getAccessToken();
+      if (token && !isTokenExpired(token)) {
+        try {
+          const claims = decodeJwt(token);
+
+          // Validar que el rol sea permitido
+          if (claims.role !== "ADMIN" && claims.role !== "SUPER_ADMIN") {
+            clearAccessToken();
+            setIsInitialized(true);
+            return;
+          }
+
+          // Cargar módulos para ADMIN; SUPER_ADMIN obtiene null (acceso total)
+          let modules = null;
+          if (claims.role === "ADMIN") {
+            modules = await fetchModulesForAdmin(claims.sub);
+          }
+
+          const userData = {
+            username: claims.sub,
+            userId: claims.userId,
+            role: claims.role,
+            modules,
+          };
+          setUser(userData);
+        } catch (err) {
+          console.error("Error decoding token:", err);
+          clearAccessToken();
+        }
+      } else {
         clearAccessToken();
       }
-    } else {
-      clearAccessToken();
-    }
-    setIsInitialized(true);
+      setIsInitialized(true);
+    };
+
+    initializeUser();
   }, []);
 
   const clearSession = useCallback(() => {
@@ -79,25 +95,19 @@ export function AuthProvider({ children }) {
       throw new Error("No se recibió un token válido del servidor.");
     }
 
-    setAccessToken(token);
+    // Validar rol ANTES de guardar el token
     const claims = decodeJwt(token);
-
     if (claims.role !== "ADMIN" && claims.role !== "SUPER_ADMIN") {
       throw new Error("Acceso denegado. Esta plataforma es solo para administradores.");
     }
 
-    // El frontend usa el token para enviar Authorization: Bearer en cada request
+    // Ahora sí guardamos el token
+    setAccessToken(token);
 
-    // Fetch permitted modules (only relevant for ADMIN; SUPER_ADMIN gets null = unrestricted)
+    // Cargar módulos permitidos para ADMIN; SUPER_ADMIN obtiene null (acceso total)
     let modules = null;
     if (claims.role === "ADMIN") {
-      try {
-        const res = await api.get(`/modules/user/${claims.sub}`);
-        const raw = Array.isArray(res?.data) ? res.data : [];
-        modules = raw.map((m) => (typeof m === "object" ? m.name : m)).filter(Boolean);
-      } catch {
-        // Fallback: show all modules if fetch fails
-      }
+      modules = await fetchModulesForAdmin(claims.sub);
     }
 
     const userData = {

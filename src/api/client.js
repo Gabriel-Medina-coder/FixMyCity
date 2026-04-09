@@ -28,11 +28,16 @@ export function getAccessToken() {
 
 export function setAccessToken(token) {
   if (!token) return
+  const previousToken = localStorage.getItem(TOKEN_STORAGE_KEY)
+  if (previousToken !== token) {
+    clearCache()
+  }
   localStorage.setItem(TOKEN_STORAGE_KEY, token)
 }
 
 export function clearAccessToken() {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
+  clearCache()
 }
 // ──────────────────────────────────────────────────────────────────────────────
 

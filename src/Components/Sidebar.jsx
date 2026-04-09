@@ -9,16 +9,46 @@ import {
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../hooks/useToast";
+import { hasModuleAccess, MODULES } from "../constants/routePermissions";
 import LogoutModal from "./LogoutModal";
 import logoStarSoft from "../assets/StarSoft.png";
 import nombreStarSoft from "../assets/StarSoftName.png";
 
-const ALL_NAV_ITEMS = [
-  { icon: SquaresFour, label: "Dashboard",       path: "/dashboard" },
-  { icon: Warning,     label: "Reportes",         path: "/reportes" },
-  { icon: UsersThree,  label: "Cuadrillas",       path: "/cuadrillas" },
-  { icon: EnvelopeSimpleOpen, label: "Notificaciones", path: "/notificaciones" },
-  { icon: UsersThree,  label: "Usuarios",         path: "/usuarios" },
+/**
+ * Definición de items de navegación.
+ * Cada item tiene su módulo asociado (o null si no requiere módulo específico).
+ */
+const NAV_ITEM_DEFINITIONS = [
+  {
+    icon: SquaresFour,
+    label: "Dashboard",
+    path: "/dashboard",
+    module: null, // Disponible para todos los autenticados
+  },
+  {
+    icon: Warning,
+    label: "Reportes",
+    path: "/reportes",
+    module: MODULES.REPORTES,
+  },
+  {
+    icon: UsersThree,
+    label: "Cuadrillas",
+    path: "/cuadrillas",
+    module: MODULES.CUADRILLAS,
+  },
+  {
+    icon: EnvelopeSimpleOpen,
+    label: "Notificaciones",
+    path: "/notificaciones",
+    module: null, // Disponible para todos los autenticados
+  },
+  {
+    icon: UsersThree,
+    label: "Usuarios",
+    path: "/usuarios",
+    module: MODULES.USUARIOS,
+  },
 ];
 
 function Sidebar({ extraActions }) {
@@ -35,14 +65,17 @@ function Sidebar({ extraActions }) {
     }
   };
 
-  // SUPER_ADMIN or users without a modules list see everything.
-  // Dashboard siempre visible para todos los roles.
-  const navItems = !user?.modules
-    ? ALL_NAV_ITEMS
-    : ALL_NAV_ITEMS.filter(({ label }) =>
-        label === "Dashboard" || label === "Notificaciones" || user.modules.includes(label)
-      );
+  /**
+   * Filtrar items basándose en permisos del usuario.
+   * Reutiliza el mismo helper que las guardas de rutas.
+   */
+  const getVisibleNavItems = () => {
+    if (!user) return [];
 
+    return NAV_ITEM_DEFINITIONS.filter((item) => hasModuleAccess(user, item.module));
+  };
+
+  const navItems = getVisibleNavItems();
 
   return (
     <>
@@ -58,31 +91,34 @@ function Sidebar({ extraActions }) {
           </div>
 
           <nav className="flex flex-col gap-1">
-            {navItems.map(({ icon: Icon, label, path }) => (
-              <NavLink
-                key={path}
-                to={path}
-                className={({ isActive }) =>
-                  `flex items-center gap-4 px-3 py-3 rounded-xl font-medium text-sm transition-colors
-                  ${
-                    isActive
-                      ? "bg-purple-100 text-purple-600"
-                      : "text-gray-900 hover:bg-gray-100"
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <Icon
-                      size={22}
-                      weight="fill"
-                      className={`flex-shrink-0 ${isActive ? "text-purple-600" : "text-gray-900"}`}
-                    />
-                    {label}
-                  </>
-                )}
-              </NavLink>
-            ))}
+            {navItems.map(({ icon, label, path }) => {
+              const IconComponent = icon;
+              return (
+                <NavLink
+                  key={path}
+                  to={path}
+                  className={({ isActive }) =>
+                    `flex items-center gap-4 px-3 py-3 rounded-xl font-medium text-sm transition-colors
+                    ${
+                      isActive
+                        ? "bg-purple-100 text-purple-600"
+                        : "text-gray-900 hover:bg-gray-100"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <IconComponent
+                        size={22}
+                        weight="fill"
+                        className={`flex-shrink-0 ${isActive ? "text-purple-600" : "text-gray-900"}`}
+                      />
+                      {label}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
         </div>
 

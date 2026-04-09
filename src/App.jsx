@@ -1,8 +1,9 @@
-import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "./context/AuthContext";
 import PrivateRoute from "./Components/PrivateRoute";
+import PublicRoute from "./Components/PublicRoute";
+import { MODULES, ROLES } from "./constants/routePermissions";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Reportes from "./pages/Reportes";
@@ -18,11 +19,9 @@ import EditarCuadrilla from "./pages/EditarCuadrilla";
 import UsuarioDetalle from "./pages/UsuarioDetalle";
 import RegistrarAdmin from "./pages/RegistrarAdmin";
 import RegistrarCuadrilla from "./pages/RegistrarCuadrilla";
+import Unauthorized from "./pages/Unauthorized";
 
 function App() {
-  useEffect(() => {
-  }, [])
-
   return (
     <BrowserRouter>
       <AuthProvider>
@@ -34,124 +33,174 @@ function App() {
           expand
         />
         <Routes>
-          {/* Ruta pública — Login */}
-          <Route path="/login" element={<Login />} />
+          {/* Rutas públicas — Autenticación */}
+          <Route
+            path="/login"
+            element={
+              <PublicRoute>
+                <Login />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicRoute>
+                <ForgotPassword />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/verify-code"
+            element={
+              <PublicRoute>
+                <VerifyCode />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <PublicRoute>
+                <ResetPassword />
+              </PublicRoute>
+            }
+          />
 
-          {/* Ruta privada — Dashboard (requiere autenticación) */}
+          {/* Ruta de acceso denegado */}
+          <Route path="/unauthorized" element={<Unauthorized />} />
+
+          {/* Rutas privadas — Dashboard (solo autenticado) */}
           <Route
             path="/dashboard"
             element={
-              <PrivateRoute>
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+              >
                 <Dashboard />
+              </PrivateRoute>
+            }
+          />
+
+          {/* Rutas privadas — Reportes (requiere módulo Reportes) */}
+          <Route
+            path="/reportes"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.REPORTES}
+              >
+                <Reportes />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/reportes/:id"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.REPORTES}
+              >
+                <ReporteDetalle />
+              </PrivateRoute>
+            }
+          />
+
+          {/* Rutas privadas — Cuadrillas (requiere módulo Cuadrillas) */}
+          <Route
+            path="/cuadrillas"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.CUADRILLAS}
+              >
+                <Cuadrillas />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/cuadrillas/:id"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.CUADRILLAS}
+              >
+                <CuadrillaDetalle />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/cuadrillas/:id/editar"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.CUADRILLAS}
+              >
+                <EditarCuadrilla />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/cuadrillas/nueva"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.CUADRILLAS}
+              >
+                <RegistrarCuadrilla />
+              </PrivateRoute>
+            }
+          />
+
+          {/* Rutas privadas — Notificaciones (todos los roles autenticados) */}
+          <Route
+            path="/notificaciones"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+              >
+                <Notificaciones />
+              </PrivateRoute>
+            }
+          />
+
+          {/* Rutas privadas — Usuarios (requiere módulo Usuarios) */}
+          <Route
+            path="/usuarios"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.USUARIOS}
+              >
+                <Usuarios />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/usuarios/:id"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.USUARIOS}
+              >
+                <UsuarioDetalle />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/usuarios/nuevo"
+            element={
+              <PrivateRoute
+                requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                requiredModule={MODULES.USUARIOS}
+              >
+                <RegistrarAdmin />
               </PrivateRoute>
             }
           />
 
           {/* Ruta por defecto → redirige al login */}
           <Route path="*" element={<Navigate to="/login" replace />} />
-
-          {/*Ruta de reportes*/}
-          <Route
-            path="/reportes"
-            element={
-              <PrivateRoute>
-                {" "}
-                <Reportes />
-              </PrivateRoute>
-            }
-          />
-          {/*Ruta para las cuadrillas*/}
-          <Route
-            path="/cuadrillas"
-            element={
-              <PrivateRoute>
-                <Cuadrillas />
-              </PrivateRoute>
-            }
-          />
-          {/*Ruta de notificaciones*/}
-          <Route
-            path="/notificaciones"
-            element={
-              <PrivateRoute>
-                <Notificaciones />
-              </PrivateRoute>
-            }
-          />
-          {/*Ruta de usuarios*/}
-          <Route
-            path="/usuarios"
-            element={
-              <PrivateRoute>
-                <Usuarios />
-              </PrivateRoute>
-            }
-          />
-
-          {/*Ruta de olvidaste contraseña */}
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/verify-code" element={<VerifyCode />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-
-          {/*Detalle de los reportes */}
-          <Route
-            path="/reportes/:id"
-            element={
-              <PrivateRoute>
-                <ReporteDetalle />
-              </PrivateRoute>
-            }
-          />
-
-          {/* Detalle cuadrillas*/}
-          <Route
-            path="/cuadrillas/:id"
-            element={
-              <PrivateRoute>
-                <CuadrillaDetalle />
-              </PrivateRoute>
-            }
-          />
-
-          {/*Ediar Cuadrilla*/}
-          <Route
-            path="/cuadrillas/:id/editar"
-            element={
-              <PrivateRoute>
-                <EditarCuadrilla />
-              </PrivateRoute>
-            }
-          />
-
-          {/*Detalle usuario*/}
-          <Route
-            path="/usuarios/:id"
-            element={
-              <PrivateRoute>
-                <UsuarioDetalle />
-              </PrivateRoute>
-            }
-          />
-
-          {/*Registrar admin*/}
-          <Route
-            path="/usuarios/nuevo"
-            element={
-              <PrivateRoute>
-                <RegistrarAdmin />
-              </PrivateRoute>
-            }
-          />
-
-          {/*Registrar cuadrillas*/}
-          <Route
-            path="/cuadrillas/nueva"
-            element={
-              <PrivateRoute>
-                <RegistrarCuadrilla />
-              </PrivateRoute>
-            }
-          />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
