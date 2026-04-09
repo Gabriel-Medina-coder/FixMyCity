@@ -46,27 +46,40 @@ function UsuarioDetalle() {
   const [msgOk, setMsgOk]                   = useState("");
 
   useEffect(() => {
+    let usuarioCargado = null;
     Promise.all([usuariosApi.getById(id), modulosApi.getAll()])
       .then(([usuarioRes, todosRes]) => {
-        const usuario = usuarioRes.data;
-        setUsuario(usuario);
+        const u = usuarioRes?.data ?? usuarioRes;
+        usuarioCargado = u;
+        setUsuario(u);
 
-        const disponibles = (todosRes.data ?? []).map((m) => ({
+        const todosData = todosRes?.data ?? todosRes ?? [];
+        const disponibles = (Array.isArray(todosData) ? todosData : (todosData?.content ?? [])).map((m) => ({
           id: String(m.id),
           label: m.name,
           icono: iconoPorNombre(m.name),
         }));
         setModulosDisponibles(disponibles);
 
-        return modulosApi.getByUser(usuario.username);
+        return modulosApi.getByUser(u.username);
       })
       .then((userModulosRes) => {
-        const raw = userModulosRes.data ?? [];
-        const ids = raw.map((m) => String(typeof m === "object" ? m.id : m)).filter(Boolean);
+        const raw = userModulosRes?.data ?? userModulosRes ?? [];
+        const list = Array.isArray(raw) ? raw : (raw?.content ?? []);
+        const ids = list.map((m) => String(typeof m === "object" ? m.id : m)).filter(Boolean);
         setModulosIds(ids);
         setModulosOrig(ids);
       })
-      .catch(() => setError("No se pudo cargar el usuario"))
+      .catch((e) => {
+        if (usuarioCargado) {
+          // El usuario cargó bien pero falló la carga de módulos — no bloquear la página
+          setModulosIds([]);
+          setModulosOrig([]);
+          setError(e.message ?? "No se pudieron cargar los módulos");
+        } else {
+          setError("No se pudo cargar el usuario");
+        }
+      })
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -84,7 +97,7 @@ function UsuarioDetalle() {
     setGuardando(true);
     setError("");
     try {
-      await usuariosApi.updatePermissions(usuario.id, modulosIds.map(Number));
+      await usuariosApi.updatePermissions(usuario.id, modulosIds.map(Number).filter((n) => !isNaN(n)));
       setModulosOrig([...modulosIds]);
       setMsgOk(promoting ? "Usuario promovido a administrador" : "Permisos actualizados");
       setTimeout(() => setMsgOk(""), 3000);

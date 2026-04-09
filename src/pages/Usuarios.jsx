@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
-import { UsersThree, Eye, FunnelSimple, Plus, UserMinus, Warning, X, ShieldCheck } from "@phosphor-icons/react";
+import { UsersThree, Eye, FunnelSimple, Plus, UserMinus, Warning, X, UserCheck } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { usuariosApi } from "../api/usuarios";
 
@@ -64,8 +64,8 @@ function ModalConfirmar({ usuario, onConfirm, onCancel, cargando }) {
   );
 }
 
-function ModalPromover({ usuario, onConfirm, onCancel, cargando }) {
-  const nombre = [usuario.firstName, usuario.lastName].filter(Boolean).join(" ") || usuario.username;
+function ModalActivar({ usuario, onConfirm, onCancel, cargando }) {
+  const nombre = [usuario.firstName, usuario.lastName].filter(Boolean).join(" ") || usuario.username || `Usuario #${usuario.id}`;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
@@ -73,35 +73,28 @@ function ModalPromover({ usuario, onConfirm, onCancel, cargando }) {
         <button onClick={onCancel} className="absolute text-gray-400 top-4 right-4 hover:text-gray-600">
           <X size={20} weight="bold" />
         </button>
-        <div className="flex items-center justify-center w-16 h-16 bg-purple-100 rounded-full">
-          <ShieldCheck size={32} weight="fill" className="text-purple-600" />
+        <div className="flex items-center justify-center w-16 h-16 bg-green-100 rounded-full">
+          <UserCheck size={32} weight="fill" className="text-green-600" />
         </div>
         <div className="flex flex-col items-center gap-2 text-center">
-          <h2 className="text-xl font-bold text-gray-900">¿Convertir en administrador?</h2>
+          <h2 className="text-xl font-bold text-gray-900">¿Activar usuario?</h2>
           <p className="text-sm text-gray-500">
-            <span className="font-semibold text-gray-700">{nombre}</span> tendrá acceso a la plataforma como administrador.
+            <span className="font-semibold text-gray-700">{nombre}</span> podrá volver a iniciar sesión.
           </p>
         </div>
         <div className="flex w-full gap-3">
-          <button
-            onClick={onCancel}
-            disabled={cargando}
-            className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50"
-          >
+          <button onClick={onCancel} disabled={cargando} className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50">
             Cancelar
           </button>
-          <button
-            onClick={onConfirm}
-            disabled={cargando}
-            className="flex-1 py-3 text-sm font-semibold text-white bg-purple-600 shadow-md rounded-2xl hover:bg-purple-700 disabled:opacity-50"
-          >
-            {cargando ? "Promoviendo..." : "Confirmar"}
+          <button onClick={onConfirm} disabled={cargando} className="flex-1 py-3 text-sm font-semibold text-white bg-green-500 shadow-md rounded-2xl hover:bg-green-600 disabled:opacity-50">
+            {cargando ? "Activando..." : "Activar"}
           </button>
         </div>
       </div>
     </div>
   );
 }
+
 
 function Usuarios() {
   const navigate = useNavigate();
@@ -112,25 +105,28 @@ function Usuarios() {
   const [buscar, setBuscar]               = useState("");
   const [error, setError]                 = useState("");
   const [pagina, setPagina]               = useState(1);
-  const [modalUsuario, setModalUsuario]   = useState(null);
-  const [desactivando, setDesactivando]   = useState(false);
-  const [modalPromover, setModalPromover] = useState(null);
+  const [modalUsuario, setModalUsuario]       = useState(null);
+  const [desactivando, setDesactivando]       = useState(false);
+  const [modalActivar, setModalActivar]       = useState(null);
+  const [activando, setActivando]             = useState(false);
 
   useEffect(() => { setPagina(1); }, [buscar, filtro]);
 
   useEffect(() => {
     usuariosApi.getAll()
-      .then((res) => { const d = res.data; setUsuarios(Array.isArray(d) ? d : (d?.content ?? [])); })
+      .then((res) => {
+        const d = res?.data ?? res;
+        setUsuarios(Array.isArray(d) ? d : (d?.content ?? []));
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
 
   const usuariosFiltrados = usuarios.filter((u) => {
     const coincideFiltro =
-      filtro === "Todos"    ? u.status === "ACTIVE" :
-      filtro === "ACTIVE" || filtro === "INACTIVE"
-        ? u.status === filtro
-        : u.role === filtro && u.status === "ACTIVE";
+      filtro === "Todos"                              ? true :
+      filtro === "ACTIVE" || filtro === "INACTIVE"   ? u.status === filtro :
+                                                       u.role === filtro;
     const nombre = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
     const coincideBusqueda =
       nombre.toLowerCase().includes(buscar.toLowerCase()) ||
@@ -159,11 +155,24 @@ function Usuarios() {
     }
   };
 
-  const handleConfirmarPromover = () => {
-    const id = modalPromover.id;
-    setModalPromover(null);
-    navigate(`/usuarios/${id}`, { state: { promoting: true } });
+  const handleConfirmarActivar = async () => {
+    setActivando(true);
+    setError("");
+    try {
+      await usuariosApi.enable(modalActivar.id);
+      setUsuarios((prev) =>
+        prev.map((x) => x.id === modalActivar.id ? { ...x, status: "ACTIVE" } : x)
+      );
+      setModalActivar(null);
+    } catch (e) {
+      setError(e.message);
+      setModalActivar(null);
+    } finally {
+      setActivando(false);
+    }
   };
+
+
 
   return (
     <>
@@ -277,15 +286,7 @@ function Usuarios() {
                               >
                                 <Eye size={22} weight="fill" />
                               </button>
-                              {u.status === "ACTIVE" && u.role === "CITIZEN" && (
-                                <button
-                                  onClick={(e) => { e.stopPropagation(); setModalPromover(u); }}
-                                  className="text-gray-700 transition-colors hover:text-purple-600"
-                                  title="Convertir en administrador"
-                                >
-                                  <ShieldCheck size={22} weight="fill" />
-                                </button>
-                              )}
+
                               {u.status === "ACTIVE" && (
                                 <button
                                   onClick={(e) => { e.stopPropagation(); setModalUsuario(u); }}
@@ -293,6 +294,15 @@ function Usuarios() {
                                   title="Desactivar"
                                 >
                                   <UserMinus size={22} weight="fill" />
+                                </button>
+                              )}
+                              {u.status === "INACTIVE" && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setModalActivar(u); }}
+                                  className="text-gray-700 transition-colors hover:text-green-600"
+                                  title="Activar usuario"
+                                >
+                                  <UserCheck size={22} weight="fill" />
                                 </button>
                               )}
                             </div>
@@ -330,14 +340,15 @@ function Usuarios() {
         />
       )}
 
-      {modalPromover && (
-        <ModalPromover
-          usuario={modalPromover}
-          onConfirm={handleConfirmarPromover}
-          onCancel={() => setModalPromover(null)}
-          cargando={false}
+      {modalActivar && (
+        <ModalActivar
+          usuario={modalActivar}
+          onConfirm={handleConfirmarActivar}
+          onCancel={() => setModalActivar(null)}
+          cargando={activando}
         />
       )}
+
     </>
   );
 }

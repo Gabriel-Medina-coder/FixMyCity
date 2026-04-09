@@ -172,16 +172,14 @@ function RegistrarCuadrilla() {
     }
     setGuardando(true);
     try {
-      const res = await cuadrillasApi.create(
+
+      const lider = miembros.find((m) => m.rol === "Líder") ?? miembros[0];
+      await cuadrillasApi.create(
         municipality.trim(),
         description.trim() || undefined,
-        miembros.map((m) => m.username)
+        miembros.map((m) => m.username),
+        lider?.username
       );
-      const squadId = res?.data?.id;
-      const lider = miembros.find((m) => m.rol === "Líder");
-      if (squadId && lider) {
-        await cuadrillasApi.changeLeader(squadId, lider.username);
-      }
       navigate("/cuadrillas");
     } catch (e) {
       setModalError(e.message);

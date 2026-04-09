@@ -53,7 +53,10 @@ async function request(path, options = {}) {
         window.dispatchEvent(new CustomEvent('auth:unauthorized'))
       }
     }
-    throw new Error(json?.message || `Error ${response.status} en la solicitud`)
+    const error = new Error(json?.message || `Error ${response.status} en la solicitud`)
+    error.code = json?.errorCode || json?.code || `HTTP_${response.status}`
+    error.status = response.status
+    throw error
   }
 
   // Guardar en caché solo respuestas GET exitosas
@@ -73,19 +76,4 @@ export const api = {
   put:    (path, body)  => request(path, { method: 'PUT',   body: JSON.stringify(body) }),
   patch:  (path, body)  => request(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
   delete: (path)        => request(path, { method: 'DELETE' }),
-}
-
-// ─── Keep-alive ───────────────────────────────────────────────────────────────
-// Hace un ping silencioso al backend para que Railway no esté dormido
-// cuando el usuario empiece a interactuar.
-export function pingBackend() {
-  const token = localStorage.getItem('fmc_token')
-  if (!token) return
-  fetch(`${BASE_URL}/auth/me`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-  }).catch(() => { /* silencioso — solo es un calentamiento */ })
 }

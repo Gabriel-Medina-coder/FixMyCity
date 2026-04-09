@@ -76,37 +76,37 @@ function EditarCuadrilla() {
 
   const [cuadrilla, setCuadrilla] = useState(null);
   const [voluntarios, setVoluntarios] = useState([]);
-  const [removibleIds, setRemovibleIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [accionando, setAccionando] = useState(false);
   const [buscar, setBuscar] = useState("");
   const [modalEliminar, setModalEliminar] = useState(null);
   const [modalAgregar, setModalAgregar] = useState(null);
   const [modalLider, setModalLider] = useState(null);
+  const [modalBorrarCuadrilla, setModalBorrarCuadrilla] = useState(false);
+  const [cuadrillaLlena, setCuadrillaLlena] = useState(false);
   const [error, setError] = useState("");
   const [modalError, setModalError] = useState("");
 
   const cargarDatos = useCallback(() => {
+    setCuadrillaLlena(false);
     return Promise.all([
       cuadrillasApi.getAll(),
-      cuadrillasApi.getAvailableVolunteers(id).catch(() => null),
-      cuadrillasApi.getRemovableMembers(id).catch(() => null),
-    ]).then(([squadsRes, volsRes, removableRes]) => {
+      cuadrillasApi.getAvailableVolunteers(id).catch((e) => ({ error: e })),
+    ]).then(([squadsRes, volsRes]) => {
       const list = Array.isArray(squadsRes.data) ? squadsRes.data : (squadsRes.data?.content ?? []);
       const found = list.find((c) => String(c.id) === String(id));
       if (!found) setError("Cuadrilla no encontrada");
       else setCuadrilla(found);
 
+      if (volsRes?.error?.code === "SQUAD_FULL") {
+        setVoluntarios([]);
+        setCuadrillaLlena(true);
+        return;
+      }
+
       const volData = volsRes?.data;
       const vols = Array.isArray(volData) ? volData : (volData?.content ?? []);
       setVoluntarios(vols);
-
-      const removable = removableRes?.data;
-      const canRemove = removable?.enabled !== false;
-      const ids = canRemove
-        ? (removable?.members ?? []).map((m) => String(m.userId))
-        : [];
-      setRemovibleIds(ids);
     });
   }, [id]);
 
@@ -138,6 +138,19 @@ function EditarCuadrilla() {
       setModalAgregar(null);
     } catch (e) {
       setModalAgregar(null);
+      setModalError(e.message);
+    } finally {
+      setAccionando(false);
+    }
+  };
+
+  const handleConfirmarBorrarCuadrilla = async () => {
+    setAccionando(true);
+    try {
+      await cuadrillasApi.deleteSquad(id);
+      navigate("/cuadrillas");
+    } catch (e) {
+      setModalBorrarCuadrilla(false);
       setModalError(e.message);
     } finally {
       setAccionando(false);
@@ -213,9 +226,19 @@ function EditarCuadrilla() {
               </button>
               <h1 className="text-xl font-bold text-gray-900">Editar cuadrilla</h1>
             </div>
-            <span className={`px-5 py-2 rounded-full text-sm font-bold ${STATUS_BADGE[cuadrilla?.status] ?? "bg-gray-200 text-gray-700"}`}>
-              {STATUS_LABEL[cuadrilla?.status] ?? cuadrilla?.status}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className={`px-5 py-2 rounded-full text-sm font-bold ${STATUS_BADGE[cuadrilla?.status] ?? "bg-gray-200 text-gray-700"}`}>
+                {STATUS_LABEL[cuadrilla?.status] ?? cuadrilla?.status}
+              </span>
+              <button
+                onClick={() => setModalBorrarCuadrilla(true)}
+                disabled={accionando}
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-red-100 text-red-500 hover:bg-red-200 transition-colors disabled:opacity-40"
+                title="Eliminar cuadrilla"
+              >
+                <Trash size={18} weight="fill" />
+              </button>
+            </div>
           </div>
 
           {error && <p className="text-sm text-red-500">{error}</p>}
@@ -244,22 +267,25 @@ function EditarCuadrilla() {
                         <span className={`px-3 py-1 rounded-full text-xs font-bold ${ROL_BADGE[m.role] ?? "bg-gray-200 text-gray-700"}`}>
                           {ROL_LABEL[m.role] ?? m.role}
                         </span>
+                        {m.role !== "LEADER" && (() => {
+                          const tieneDenuncias = cuadrilla?.activeReports > 0 || cuadrilla?.hasActiveComplaints === true;
+                          return (
+                            <button
+                              onClick={() => !tieneDenuncias && setModalLider(m)}
+                              disabled={accionando || tieneDenuncias}
+                              className="text-gray-400 transition-colors hover:text-yellow-500 disabled:opacity-40 disabled:cursor-not-allowed"
+                              title={tieneDenuncias ? "No se puede cambiar el líder: la cuadrilla tiene denuncias activas" : "Asignar como líder"}
+                            >
+                              <Crown size={18} weight="fill" />
+                            </button>
+                          );
+                        })()}
                         {m.role !== "LEADER" && (
-                          <button
-                            onClick={() => setModalLider(m)}
-                            disabled={accionando}
-                            className="text-gray-400 transition-colors hover:text-yellow-500 disabled:opacity-40"
-                            title="Asignar como líder"
-                          >
-                            <Crown size={18} weight="fill" />
-                          </button>
-                        )}
-                        {removibleIds.includes(String(m.userId)) && (
                           <button
                             onClick={() => setModalEliminar(m)}
                             disabled={accionando}
                             className="text-gray-400 transition-colors hover:text-red-500 disabled:opacity-40"
-                            title="Eliminar"
+                            title="Eliminar de la cuadrilla"
                           >
                             <Trash size={18} weight="fill" />
                           </button>
@@ -314,7 +340,11 @@ function EditarCuadrilla() {
                     ))
                   ) : (
                     <p className="py-6 text-sm text-center text-gray-400">
-                      {buscar ? "Sin resultados" : "No hay voluntarios disponibles"}
+                      {cuadrillaLlena
+                        ? "La cuadrilla ya está completa. No puedes agregar más integrantes."
+                        : buscar
+                          ? "Sin resultados"
+                          : "No hay voluntarios disponibles"}
                     </p>
                   )}
                 </div>
@@ -368,6 +398,19 @@ function EditarCuadrilla() {
           linea1="¿Asignar a"
           nombre={modalLider.username}
           linea2="como líder de la cuadrilla?"
+        />
+      )}
+      {modalBorrarCuadrilla && (
+        <ConfirmModal
+          onClose={() => setModalBorrarCuadrilla(false)}
+          onConfirm={handleConfirmarBorrarCuadrilla}
+          loading={accionando}
+          icono={Trash}
+          iconoBg="bg-red-100"
+          iconoColor="text-red-500"
+          linea1="¿Eliminar la cuadrilla"
+          nombre={cuadrilla?.name ?? `Cuadrilla ${id}`}
+          linea2="permanentemente?"
         />
       )}
       {modalError && (
