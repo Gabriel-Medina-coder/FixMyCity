@@ -45,6 +45,18 @@ const FILTRO_OPCIONES = [
     { valor: "REJECTED",     label: "Rechazado" },
 ];
 
+function parseCreatedAt(value) {
+    if (!value) return 0;
+
+    const normalized = String(value).replace(/(\.\d{3})\d+$/, "$1");
+    const timestamp = new Date(normalized).getTime();
+    return Number.isNaN(timestamp) ? 0 : timestamp;
+}
+
+function ordenarPorCreacionDesc(items = []) {
+    return [...items].sort((a, b) => parseCreatedAt(b?.createdAt) - parseCreatedAt(a?.createdAt));
+}
+
 async function urlToBase64(url) {
     const res = await fetch(url);
     const blob = await res.blob();
@@ -187,7 +199,9 @@ async function generarReporteGeneral({ summary, squadStats, reports, municipalit
         ? reports
         : (reports?.content ?? []);
 
-    if (reportList.length > 0) {
+    const reportListOrdenado = ordenarPorCreacionDesc(reportList);
+
+    if (reportListOrdenado.length > 0) {
         doc.setFont("helvetica", "bold");
         doc.setFontSize(12);
         doc.setTextColor(...GRAY_900);
@@ -198,7 +212,7 @@ async function generarReporteGeneral({ summary, squadStats, reports, municipalit
             startY: y,
             margin: { left: 30, right: 30 },
             head: [["#", "Título", "Estado", "Dirección", "Cuadrilla"]],
-            body: reportList.map((r, idx) => [
+            body: reportListOrdenado.map((r, idx) => [
                 idx + 1,
                 r.title ?? "-",
                 STATUS_LABEL[r.status] ?? r.status ?? "-",
@@ -414,7 +428,7 @@ function Reportes() {
             }
 
             const content = Array.isArray(d?.content) ? d.content : [];
-            setReportes(content);
+            setReportes(ordenarPorCreacionDesc(content));
             setTotalElementos(d?.totalElements ?? content.length);
             setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA));
         } catch (err) {
