@@ -1,8 +1,9 @@
 
 import { api } from './client'
+import { buildQueryString } from './queryBuilder'
 
 export const cuadrillasApi = {
-  getAll:                 ()                        => api.get('/squads'),
+  getAll:                 (params = {})             => api.get(`/squads${buildQueryString(params)}`),
   getVolunteers:          ()                        => api.get('/users/volunteers'),
   getAvailableVolunteers: (squadId)                 => api.get(`/squads/${squadId}/available-volunteers`),
   create:                 (municipality, description, usernames, initialLeaderUsername) =>

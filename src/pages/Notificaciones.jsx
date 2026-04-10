@@ -12,7 +12,7 @@ import { aplicacionesApi } from "../api/aplicaciones";
 import { useToast } from "../hooks/useToast";
 import { formatApiError } from "../utils/errorHelpers";
 
-const POR_PAGINA = 10;
+const POR_PAGINA_API = 20;
 
 // Tipos de notificación agrupados por módulo
 const TIPOS_POR_MODULO = {
@@ -85,14 +85,25 @@ function Notificaciones() {
   const [marcando, setMarcando]             = useState({});
   const [pagina, setPagina]                 = useState(1);
   const [loadError, setLoadError]           = useState("");
+  const [totalPaginas, setTotalPaginas]     = useState(0);
 
   const loadNotificaciones = useCallback(async () => {
     setLoading(true);
     setLoadError("");
     try {
-      const res = await notificacionesApi.getAll();
+      const res = await notificacionesApi.getAll({
+        page: Math.max(pagina - 1, 0),
+        size: POR_PAGINA_API,
+      });
       const d = res?.data;
-      setNotificaciones(Array.isArray(d) ? d : (d?.content ?? []));
+      if (Array.isArray(d)) {
+        setNotificaciones(d);
+        setTotalPaginas(Math.ceil(d.length / POR_PAGINA_API));
+      } else {
+        const content = Array.isArray(d?.content) ? d.content : [];
+        setNotificaciones(content);
+        setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA_API));
+      }
     } catch (err) {
       const message = formatApiError(err, { action: "cargar las notificaciones" });
       setLoadError(message);
@@ -100,7 +111,7 @@ function Notificaciones() {
     } finally {
       setLoading(false);
     }
-  }, [showError]);
+  }, [pagina, showError]);
 
   const limpiarFiltros = () => {
     setBuscar("");
@@ -108,7 +119,7 @@ function Notificaciones() {
     setMostrarFiltro(false);
   };
 
-  useEffect(() => { setPagina(1); }, [buscar, filtro]);
+  useEffect(() => { setPagina(1); }, [filtro]);
 
   // Tipos permitidos según los módulos del usuario
   const tiposPermitidos = !user?.modules
@@ -121,7 +132,8 @@ function Notificaciones() {
     loadNotificaciones();
   }, [loadNotificaciones]);
 
-  const filtradas = notificaciones.filter((n) => {
+  const noLeidas = notificaciones.filter((n) => !n.read).length;
+  const filtradasPagina = notificaciones.filter((n) => {
     const coincideModulo = !tiposPermitidos || tiposPermitidos.includes(n.type);
     const coincideFiltro =
       filtro === "No leídas" ? !n.read :
@@ -129,10 +141,6 @@ function Notificaciones() {
     const coincideBusqueda = n.message?.toLowerCase().includes(buscar.toLowerCase());
     return coincideModulo && coincideFiltro && coincideBusqueda;
   });
-
-  const noLeidas = notificaciones.filter((n) => !n.read).length;
-  const totalPaginas = Math.ceil(filtradas.length / POR_PAGINA);
-  const filtradasPagina = filtradas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
   const hayFiltrosActivos = buscar.trim() !== "" || filtro !== "Todas";
 
   const marcarLeida = async (id) => {
@@ -263,7 +271,7 @@ function Notificaciones() {
               onAction={loadNotificaciones}
               actionLabel="Reintentar carga"
             />
-          ) : filtradas.length > 0 ? (
+          ) : filtradasPagina.length > 0 ? (
             filtradasPagina.map((n) => {
               const Icono       = TYPE_ICON[n.type]  ?? Bell;
               const colorIcono  = TYPE_COLOR[n.type] ?? "bg-gray-600";

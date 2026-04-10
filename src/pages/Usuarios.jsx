@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { usuariosApi } from "../api/usuarios";
 import { useToast } from "../hooks/useToast";
 
-const POR_PAGINA = 10;
+const POR_PAGINA_API = 20;
 
 const ROLE_LABEL = { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", CITIZEN: "Ciudadano" };
 const ROLE_BADGE = {
@@ -110,18 +110,39 @@ function Usuarios() {
     const [desactivando, setDesactivando]       = useState(false);
     const [modalActivar, setModalActivar]       = useState(null);
     const [activando, setActivando]             = useState(false);
+    const [totalPaginas, setTotalPaginas]       = useState(0);
+    const [totalElementos, setTotalElementos]   = useState(0);
 
-    useEffect(() => { setPagina(1); }, [buscar, filtro]);
+    useEffect(() => { setPagina(1); }, [filtro, buscar]);
 
     useEffect(() => {
-        usuariosApi.getAll()
+        setLoading(true);
+        setError("");
+        usuariosApi.getAll({
+            page: Math.max(pagina - 1, 0),
+            size: POR_PAGINA_API,
+        })
             .then((res) => {
                 const d = res?.data ?? res;
-                setUsuarios(Array.isArray(d) ? d : (d?.content ?? []));
+                if (Array.isArray(d)) {
+                    setUsuarios(d);
+                    setTotalElementos(d.length);
+                    setTotalPaginas(Math.ceil(d.length / POR_PAGINA_API));
+                } else {
+                    const content = Array.isArray(d?.content) ? d.content : [];
+                    setUsuarios(content);
+                    setTotalElementos(d?.totalElements ?? content.length);
+                    setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA_API));
+                }
             })
-            .catch((e) => setError(e.message))
+            .catch((e) => {
+                setError(e.message);
+                setUsuarios([]);
+                setTotalPaginas(0);
+                setTotalElementos(0);
+            })
             .finally(() => setLoading(false));
-    }, []);
+    }, [pagina, filtro, buscar]);
 
     const usuariosFiltrados = usuarios.filter((u) => {
         const coincideFiltro =
@@ -136,8 +157,6 @@ function Usuarios() {
         return coincideFiltro && coincideBusqueda;
     });
 
-    const totalPaginas   = Math.ceil(usuariosFiltrados.length / POR_PAGINA);
-    const usuariosPagina = usuariosFiltrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
     const handleConfirmarDesactivar = async () => {
         setDesactivando(true);
@@ -262,14 +281,14 @@ function Usuarios() {
                                             Cargando usuarios...
                                         </td>
                                     </tr>
-                                ) : usuariosPagina.length > 0 ? (
-                                    usuariosPagina.map((u, i) => (
+                                ) : usuariosFiltrados.length > 0 ? (
+                                    usuariosFiltrados.map((u, i) => (
                                         <tr
                                             key={u.id}
                                             onClick={() => navigate(`/usuarios/${u.id}`)}
                                             className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                                         >
-                                            <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
+                                            <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA_API + i + 1}</td>
                                             <td className="px-6 py-3">
                                                 <p className="font-medium text-gray-800">
                                                     {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.username}
@@ -332,7 +351,7 @@ function Usuarios() {
                         {/* Footer paginación */}
                         <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 shrink-0">
               <span className="text-xs text-gray-400">
-                {usuariosFiltrados.length} usuario{usuariosFiltrados.length !== 1 ? "s" : ""} encontrado{usuariosFiltrados.length !== 1 ? "s" : ""}
+                {totalElementos} usuario{totalElementos !== 1 ? "s" : ""} encontrado{totalElementos !== 1 ? "s" : ""}
               </span>
                             <Paginacion pagina={pagina} totalPaginas={totalPaginas} onChange={setPagina} />
                         </div>

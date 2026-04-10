@@ -1,7 +1,8 @@
 import { api } from './client'
+import { buildQueryString } from './queryBuilder'
 
 export const usuariosApi = {
-  getAll:             ()               => api.get('/users'),
+  getAll:             (params = {})    => api.get(`/users${buildQueryString(params)}`),
   getById:            (id)             => api.get(`/users/by-id/${id}`),
   registerAdmin:      (data)           => api.post('/users', data),
   updatePermissions:  (userId, moduleIds) =>

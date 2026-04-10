@@ -6,7 +6,7 @@ import { UsersThree, Eye, Pencil, FunnelSimple, Plus, Pause, CheckCircle, X } fr
 import { cuadrillasApi } from "../api/cuadrillas";
 import { useToast } from "../hooks/useToast";
 
-const POR_PAGINA = 10;
+const POR_PAGINA_API = 20;
 
 const STATUS_LABEL = { ACTIVE: "Activo", INACTIVE: "Inactivo", PAUSED: "Pausado" };
 const STATUS_BADGE = {
@@ -64,6 +64,8 @@ function Cuadrillas() {
     const [pagina, setPagina] = useState(1);
     const [modalAccion, setModalAccion] = useState(null);
     const [accionando, setAccionando] = useState(false);
+    const [totalPaginas, setTotalPaginas] = useState(0);
+    const [totalElementos, setTotalElementos] = useState(0);
 
     const handleBuscarChange = (value) => {
         setBuscar(value);
@@ -109,29 +111,31 @@ function Cuadrillas() {
     const cargarCuadrillas = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await cuadrillasApi.getAll();
+            const res = await cuadrillasApi.getAll({
+                page: Math.max(pagina - 1, 0),
+                size: POR_PAGINA_API,
+            });
             const d = res?.data;
-            setCuadrillas(Array.isArray(d) ? d : (d?.content ?? []));
+            if (Array.isArray(d)) {
+                setCuadrillas(d);
+                setTotalElementos(d.length);
+                setTotalPaginas(Math.ceil(d.length / POR_PAGINA_API));
+            } else {
+                const content = Array.isArray(d?.content) ? d.content : [];
+                setCuadrillas(content);
+                setTotalElementos(d?.totalElements ?? content.length);
+                setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA_API));
+            }
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [pagina]);
 
     useEffect(() => {
         cargarCuadrillas();
     }, [cargarCuadrillas, location.key]);
 
-    const filtradas = cuadrillas.filter((c) => {
-        const coincideEstado = filtro === "Todos" || c.status === filtro;
-        const coincideBusqueda =
-            c.name?.toLowerCase().includes(buscar.toLowerCase()) ||
-            c.municipality?.toLowerCase().includes(buscar.toLowerCase()) ||
-            String(c.id).includes(buscar);
-        return coincideEstado && coincideBusqueda;
-    });
-
-    const totalPaginas = Math.ceil(filtradas.length / POR_PAGINA);
-    const filtradasPagina = filtradas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+    const filtradasPagina = cuadrillas;
 
     const sidebarActions = (
         <button
@@ -213,7 +217,7 @@ function Cuadrillas() {
                                             onClick={() => navigate(`/cuadrillas/${c.id}`)}
                                             className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                                         >
-                                            <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
+                                            <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA_API + i + 1}</td>
                                             <td className="px-6 py-3 text-gray-800">{c.name}</td>
                                             <td className="px-6 py-3 text-center">
                           <span className={`inline-block px-4 py-1 rounded-full text-xs font-semibold ${STATUS_BADGE[c.status] ?? "bg-gray-200 text-gray-700"}`}>
@@ -272,7 +276,7 @@ function Cuadrillas() {
                         {/* Footer paginación */}
                         <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 shrink-0">
               <span className="text-xs text-gray-400">
-                {filtradas.length} cuadrilla{filtradas.length !== 1 ? "s" : ""} encontrada{filtradas.length !== 1 ? "s" : ""}
+                {totalElementos} cuadrilla{totalElementos !== 1 ? "s" : ""} encontrada{totalElementos !== 1 ? "s" : ""}
               </span>
                             <Paginacion pagina={pagina} totalPaginas={totalPaginas} onChange={setPagina} />
                         </div>

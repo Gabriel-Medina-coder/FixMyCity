@@ -476,7 +476,7 @@ function Reportes() {
         return coincideBusqueda && coincideEstado;
     });
 
-    const reportesPagina = reportesFiltrados;
+    const reportesPagina = reportes;
     const hayFiltrosActivos = buscar.trim() !== "" || filtro !== "Todos";
 
     return (
