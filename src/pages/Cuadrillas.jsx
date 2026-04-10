@@ -186,7 +186,7 @@ function Cuadrillas() {
             <table className="w-full min-w-[760px] text-sm">
               <thead>
               <tr>
-                <th className="px-6 py-4 text-base font-bold text-left text-gray-800">ID</th>
+                <th className="px-6 py-4 text-base font-bold text-left text-gray-800">#</th>
                 <th className="px-6 py-4 text-base font-bold text-left text-gray-800">Nombre cuadrilla</th>
                 <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Estado</th>
                 <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Acciones</th>
