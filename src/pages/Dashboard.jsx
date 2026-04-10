@@ -36,12 +36,6 @@ function Dashboard() {
       .finally(() => setLoading(false));
   }, [verReportes, verCuadrillas]);
 
-  // ── Layouts adaptativos ──────────────────────────────────
-  // Solo reportes → EstadoReportes | TablaReportes (50/50)
-  // Cuadrillas + Reportes → TopCuadrillas+EstadoReportes | TablaReportes
-  // Solo cuadrillas → TopCuadrillas centrado
-  // Todo → layout completo original
-
   if (verCuadrillas && verReportes) {
     return (
       <MainContainer>

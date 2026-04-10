@@ -148,7 +148,7 @@ function Cuadrillas() {
   return (
     <>
       <MainContainer sidebarActions={sidebarActions} searchValue={buscar} onSearch={handleBuscarChange}>
-      <div className="flex flex-col h-full gap-6">
+      <div className="flex flex-col h-full min-h-0 gap-6 overflow-hidden">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <UsersThree size={28} weight="fill" className="text-gray-900" />
@@ -181,25 +181,27 @@ function Cuadrillas() {
           </div>
         </div>
 
-        <div className="flex flex-col flex-1 overflow-hidden bg-white shadow-sm rounded-2xl">
-          <table className="w-full text-sm">
-            <thead className="border-b-2 border-gray-200">
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-white shadow-sm rounded-2xl">
+          <div className="overflow-x-auto border-b-2 border-gray-200">
+            <table className="w-full min-w-[760px] text-sm">
+              <thead>
               <tr>
                 <th className="px-6 py-4 text-base font-bold text-left text-gray-800">ID</th>
                 <th className="px-6 py-4 text-base font-bold text-left text-gray-800">Nombre cuadrilla</th>
                 <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Estado</th>
                 <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Acciones</th>
               </tr>
-            </thead>
-          </table>
+              </thead>
+            </table>
+          </div>
 
-          <div className="overflow-y-auto flex-1 max-h-[calc(100vh-280px)]">
+          <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto max-h-[55vh]">
             {loading ? (
               <div className="flex items-center justify-center py-16">
                 <span className="text-sm text-gray-400">Cargando cuadrillas...</span>
               </div>
             ) : (
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[760px] text-sm">
                 <tbody>
                   {filtradasPagina.length > 0 ? (
                     filtradasPagina.map((c, i) => (
@@ -264,7 +266,7 @@ function Cuadrillas() {
             )}
           </div>
 
-          <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100">
+          <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 shrink-0">
             <span className="text-xs text-gray-400">
               {filtradas.length} cuadrilla{filtradas.length !== 1 ? "s" : ""} encontrada{filtradas.length !== 1 ? "s" : ""}
             </span>

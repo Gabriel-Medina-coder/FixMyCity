@@ -448,7 +448,7 @@ function Reportes() {
   return (
     <>
       <MainContainer searchValue={buscar} onSearch={handleBuscarChange}>
-        <div className="flex flex-col h-full gap-6">
+        <div className="flex flex-col h-full min-h-0 gap-6 overflow-hidden">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Warning size={28} weight="fill" className="text-gray-900" />
@@ -491,22 +491,24 @@ function Reportes() {
             </div>
           </div>
 
-          <div className="flex flex-col flex-1 overflow-hidden bg-white shadow-sm rounded-2xl">
-            <table className="w-full text-sm">
-              <thead className="border-b-2 border-gray-200">
+          <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-white shadow-sm rounded-2xl">
+            <div className="overflow-x-auto border-b-2 border-gray-200">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead>
                 <tr>
                   <th className="px-6 py-4 text-base font-bold text-left text-gray-800">ID</th>
                   <th className="px-6 py-4 text-base font-bold text-left text-gray-800">Reporte</th>
                   <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Estado</th>
                   <th className="px-6 py-4 text-base font-bold text-center text-gray-800">Acciones</th>
                 </tr>
-              </thead>
-            </table>
+                </thead>
+              </table>
+            </div>
 
-            <div className="overflow-y-auto flex-1 max-h-[calc(100vh-280px)]">
+            <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto max-h-[55vh]">
               {loading ? (
-                <div className="overflow-hidden">
-                  <table className="w-full text-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-sm">
                     <tbody>
                       <ReportRowSkeleton />
                       <ReportRowSkeleton />
@@ -526,7 +528,7 @@ function Reportes() {
                   />
                 </div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[720px] text-sm">
                   <tbody>
                     {reportesPagina.length > 0 ? (
                       reportesPagina.map((r, i) => (
@@ -536,7 +538,9 @@ function Reportes() {
                           className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                         >
                           <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
-                          <td className="px-6 py-3 text-gray-800">{r.title}</td>
+                          <td className="px-6 py-3 text-gray-800">
+                            <div className="max-w-[36rem] truncate" title={r.title}>{r.title}</div>
+                          </td>
                           <td className="px-6 py-3 text-center">
                             <span className={`inline-block px-4 py-1 rounded-full text-xs font-semibold ${STATUS_BADGE[r.status] ?? "bg-gray-200 text-gray-700"}`}>
                               {STATUS_LABEL[r.status] ?? r.status}
@@ -575,7 +579,7 @@ function Reportes() {
               )}
             </div>
 
-            <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100">
+            <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 shrink-0">
               <span className="text-xs text-gray-400">
                 {reportesFiltrados.length} reporte{reportesFiltrados.length !== 1 ? "s" : ""} encontrado{reportesFiltrados.length !== 1 ? "s" : ""}
               </span>
