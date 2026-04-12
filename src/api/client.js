@@ -112,6 +112,7 @@ async function request(path, options = {}) {
   }
 
   const response = await fetch(`${BASE_URL}${path}`, {
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

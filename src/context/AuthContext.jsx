@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { authApi } from "../api/auth";
 import { clearCache, clearAccessToken, getAccessToken, setAccessToken } from "../api/client";
@@ -24,6 +24,20 @@ export function AuthProvider({ children }) {
   const [isInitialized, setIsInitialized] = useState(false);
   const navigate = useNavigate();
   const { error } = useToast();
+  const expiryTimerRef = useRef(null);
+
+  const scheduleAutoLogout = useCallback((claims) => {
+    if (expiryTimerRef.current) clearTimeout(expiryTimerRef.current);
+    const msUntilExpiry = claims.exp * 1000 - Date.now();
+    if (msUntilExpiry <= 0) return;
+    expiryTimerRef.current = setTimeout(() => {
+      clearAccessToken();
+      clearCache();
+      setUser(null);
+      error("Tu sesión ha expirado. Inicia sesión de nuevo.", { duration: 5000 });
+      navigate("/login", { replace: true, state: { reason: "session_expired" } });
+    }, msUntilExpiry);
+  }, [error, navigate]);
 
   // Inicializar usuario desde el token persistido en localStorage
   useEffect(() => {
@@ -53,6 +67,7 @@ export function AuthProvider({ children }) {
             modules,
           };
           setUser(userData);
+          scheduleAutoLogout(claims);
         } catch {
           clearAccessToken();
         }
@@ -63,9 +78,10 @@ export function AuthProvider({ children }) {
     };
 
     initializeUser();
-  }, []);
+  }, [scheduleAutoLogout]);
 
   const clearSession = useCallback(() => {
+    if (expiryTimerRef.current) clearTimeout(expiryTimerRef.current);
     setUser(null);
     clearAccessToken();
     clearCache();
@@ -115,6 +131,7 @@ export function AuthProvider({ children }) {
       modules,
     };
     setUser(userData);
+    scheduleAutoLogout(claims);
   };
 
   const logout = async () => {
