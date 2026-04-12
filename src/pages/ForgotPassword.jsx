@@ -34,7 +34,7 @@ function ForgotPassword() {
     <AuthLayout>
       <div className="flex flex-col items-center w-full max-w-sm gap-8">
         <div className="flex items-center justify-center w-24 h-24 bg-purple-100 rounded-full">
-          <LockKeyOpen size={42} weight="fill" className="text-purple-600" />
+          <LockKeyOpen size={42} weight="fill" className="text-[#A14DA0]" />
         </div>
 
         <p className="text-sm leading-relaxed text-center text-gray-600">
@@ -47,11 +47,11 @@ function ForgotPassword() {
             <label className="text-sm font-semibold text-gray-700">
               Correo electrónico
             </label>
-            <div className="flex items-center gap-3 px-4 py-3 transition-colors bg-white border border-gray-200 shadow-sm rounded-2xl focus-within:border-purple-400">
+            <div className="flex items-center gap-3 px-4 py-3 transition-colors bg-white border border-gray-200 shadow-sm rounded-2xl focus-within:border-[#A14DA0]">
               <Envelope
                 size={18}
                 weight="fill"
-                className="flex-shrink-0 text-purple-500"
+                className="flex-shrink-0 text-[#A14DA0]"
               />
               <input
                 type="email"
@@ -69,7 +69,7 @@ function ForgotPassword() {
           <button
             type="submit"
             disabled={loading}
-            className="flex items-center justify-center w-full gap-2 py-3 text-sm font-semibold text-white transition-colors bg-purple-600 shadow-md hover:bg-purple-700 disabled:opacity-60 rounded-2xl shadow-purple-200"
+            className="flex items-center justify-center w-full gap-2 py-3 text-sm font-semibold text-white transition-colors bg-[#A14DA0] shadow-md hover:bg-[#A14DA0] disabled:opacity-60 rounded-2xl shadow-purple-200"
           >
             {loading ? (
               "Enviando..."
@@ -86,7 +86,7 @@ function ForgotPassword() {
           ¿Ya la recordaste?{" "}
           <button
             onClick={() => navigate("/login")}
-            className="font-semibold text-purple-600 transition-colors hover:text-purple-800"
+            className="font-semibold text-[#A14DA0] transition-colors hover:text-[#A14DA0]"
           >
             Volver al Login
           </button>

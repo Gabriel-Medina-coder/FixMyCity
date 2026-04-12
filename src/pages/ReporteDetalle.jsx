@@ -11,6 +11,9 @@ import {
   MonitorPlay,
   PlusCircle,
   FilePdf,
+  Trash,
+  X,
+  Warning,
 } from "@phosphor-icons/react";
 import { reportesApi } from "../api/reportes";
 import { api } from "../api/client";
@@ -196,7 +199,7 @@ async function generarPDF(reporte) {
     { label: "ID",         value: String(reporte.id ?? "-") },
     { label: "Dirección",  value: reporte.address ?? "-" },
     { label: "Municipio",  value: reporte.municipality ?? "-" },
-    { label: "Cuadrilla",  value: reporte.squad?.name ?? "Sin asignar" },
+    { label: "Cuadrilla",  value: reporte.assignedSquad?.name ?? "Sin asignar" },
     { label: "Fecha",      value: formatFecha(reporte.createdAt) },
     { label: "Hora",       value: formatHora(reporte.createdAt) },
   ];
@@ -298,7 +301,9 @@ function ReporteDetalle() {
   const [loadError, setLoadError] = useState("");
   const [asignando, setAsignando] = useState(false);
   const [generandoPDF, setGenerandoPDF] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
   const [modalCuadrilla, setModalCuadrilla] = useState(false);
+  const [modalEliminar, setModalEliminar] = useState(false);
   const [actionError, setActionError] = useState("");
 
   const loadDetalle = useCallback(async () => {
@@ -331,6 +336,22 @@ function ReporteDetalle() {
   useEffect(() => {
     loadDetalle();
   }, [loadDetalle]);
+
+  const handleEliminar = async () => {
+    setEliminando(true);
+    try {
+      await reportesApi.deleteReport(id);
+      success("Reporte eliminado correctamente");
+      navigate("/reportes");
+    } catch (e) {
+      const msg = formatApiError(e, { action: "eliminar el reporte" });
+      setModalEliminar(false);
+      setActionError(msg);
+      showError(msg);
+    } finally {
+      setEliminando(false);
+    }
+  };
 
   const handleAsignarCuadrilla = async (squad) => {
     setAsignando(true);
@@ -378,8 +399,12 @@ function ReporteDetalle() {
   }
 
   const puedeAsignar = reporte.status === "REGISTERED" || reporte.status === "PENDING_VOTE";
-  const fotos = reporte.photos ?? [];
-  const fotosParaMostrar = fotos.length > 0 ? fotos : [null, null, null];
+  const esCerrado = reporte.status === "CLOSED";
+
+  const fotosApertura = (reporte.photos ?? []).filter((f) => f?.type === "OPENING");
+  const fotasCierre = reporte.closingPhotos ?? (reporte.photos ?? []).filter((f) => f?.type === "CLOSING");
+  const fotosAperturaParaMostrar = [...fotosApertura, null, null, null].slice(0, 3);
+  const fotasCierreParaMostrar = [...fotasCierre, null, null, null].slice(0, 3);
 
   return (
     <MainContainer>
@@ -415,6 +440,17 @@ function ReporteDetalle() {
               {generandoPDF ? "Generando..." : "Descargar PDF"}
             </button>
 
+            {reporte.status === "REGISTERED" && (
+              <button
+                onClick={() => setModalEliminar(true)}
+                disabled={eliminando}
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-red-100 text-red-500 hover:bg-red-200 transition-colors disabled:opacity-40"
+                title="Eliminar reporte"
+              >
+                <Trash size={18} weight="fill" />
+              </button>
+            )}
+
             <span
               className={`px-5 py-2 rounded-full text-sm font-bold ${
                 STATUS_BADGE[reporte.status] ?? "bg-gray-200 text-gray-700"
@@ -425,24 +461,27 @@ function ReporteDetalle() {
           </div>
         </div>
 
-        {/* Fotos */}
-        <div className="grid grid-cols-3 gap-4">
-          {fotosParaMostrar.slice(0, 3).map((foto, i) => (
-            <div
-              key={i}
-              className="overflow-hidden bg-gray-100 border border-gray-200 aspect-square rounded-xl"
-            >
-              {foto?.filePath ? (
-                <img
-                  src={foto.filePath}
-                  alt={`Imagen ${i + 1}`}
-                  className="object-cover w-full h-full"
-                />
-              ) : (
-                <CheckerPlaceholder />
-              )}
-            </div>
-          ))}
+        {/* Fotos de apertura */}
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Evidencia</p>
+          <div className="grid grid-cols-3 gap-4">
+            {fotosAperturaParaMostrar.slice(0, 3).map((foto, i) => (
+              <div
+                key={i}
+                className="overflow-hidden bg-gray-100 border border-gray-200 aspect-square rounded-xl"
+              >
+                {foto?.filePath ? (
+                  <img
+                    src={foto.filePath}
+                    alt={`Evidencia ${i + 1}`}
+                    className="object-cover w-full h-full"
+                  />
+                ) : (
+                  <CheckerPlaceholder />
+                )}
+              </div>
+            ))}
+          </div>
         </div>
 
         {actionError && (
@@ -490,7 +529,7 @@ function ReporteDetalle() {
                 </button>
               ) : (
                 <p className="pb-2 text-sm text-gray-800 border-b border-gray-300">
-                  Sin cuadrilla asignada
+                  {reporte.assignedSquad?.name ?? "Sin cuadrilla asignada"}
                 </p>
               )}
             </div>
@@ -526,7 +565,82 @@ function ReporteDetalle() {
             </div>
           </div>
         </div>
+
+        {/* Sección de cierre */}
+        {esCerrado && (
+          <>
+            <hr className="border-gray-200" />
+            <div className="flex flex-col gap-6">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Cerrado</h2>
+                <p className="text-sm text-gray-500">Evidencias de cierre</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                {fotasCierreParaMostrar.slice(0, 3).map((foto, i) => (
+                  <div
+                    key={i}
+                    className="overflow-hidden bg-gray-100 border border-gray-200 aspect-square rounded-xl"
+                  >
+                    {foto?.filePath ? (
+                      <img
+                        src={foto.filePath}
+                        alt={`Cierre ${i + 1}`}
+                        className="object-cover w-full h-full"
+                      />
+                    ) : (
+                      <CheckerPlaceholder />
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <h3 className="text-base font-bold text-gray-700">Observaciones</h3>
+                <p className="text-sm leading-relaxed text-gray-700">
+                  {reporte.closure?.comments ?? "Sin observaciones"}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
       </div>
+
+      {/* Modal eliminar reporte */}
+      {modalEliminar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setModalEliminar(false)} />
+          <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
+            <button onClick={() => setModalEliminar(false)} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
+              <X size={20} weight="bold" />
+            </button>
+            <div className="flex items-center justify-center w-16 h-16 bg-red-100 rounded-full">
+              <Warning size={32} weight="fill" className="text-red-500" />
+            </div>
+            <div className="flex flex-col items-center gap-2 text-center">
+              <h2 className="text-lg font-bold text-gray-900">¿Eliminar reporte?</h2>
+              <p className="text-sm text-gray-600">Esta acción no se puede deshacer.</p>
+              <p className="text-base font-bold text-purple-600">[{reporte.title}]</p>
+            </div>
+            <div className="flex w-full gap-3">
+              <button
+                onClick={() => setModalEliminar(false)}
+                disabled={eliminando}
+                className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleEliminar}
+                disabled={eliminando}
+                className="flex-1 py-3 text-sm font-semibold text-white bg-red-500 shadow-md rounded-2xl hover:bg-red-600 disabled:opacity-50"
+              >
+                {eliminando ? "..." : "Eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal asignar cuadrilla */}
       {modalCuadrilla && (

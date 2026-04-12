@@ -1,9 +1,9 @@
-import { UsersThree } from "@phosphor-icons/react";
+import { UsersThree, CheckCircle } from "@phosphor-icons/react";
 
 function TopCuadrillas({ squads = [], loading }) {
   const top5 = [...(Array.isArray(squads) ? squads : [])]
     .filter((s) => s.status === "ACTIVE")
-    .sort((a, b) => (b.members?.length ?? 0) - (a.members?.length ?? 0))
+    .sort((a, b) => (b.resolvedReports ?? 0) - (a.resolvedReports ?? 0))
     .slice(0, 5);
 
   return (
@@ -30,13 +30,19 @@ function TopCuadrillas({ squads = [], loading }) {
                 weight="fill"
                 className="flex-shrink-0 text-gray-800"
               />
-              <div className="flex flex-col">
-                <span className="text-base font-medium text-gray-900">
+              <div className="flex flex-col flex-1 min-w-0">
+                <span className="text-base font-medium text-gray-900 truncate">
                   {squad.name}
                 </span>
                 <span className="text-xs text-gray-500">
                   {squad.members?.length ?? 0} miembro
                   {(squad.members?.length ?? 0) !== 1 ? "s" : ""}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <CheckCircle size={16} weight="fill" className="text-green-500" />
+                <span className="text-sm font-bold text-gray-700">
+                  {squad.resolvedReports ?? 0}
                 </span>
               </div>
             </div>

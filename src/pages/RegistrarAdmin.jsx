@@ -135,7 +135,7 @@ function RegistrarAdmin() {
   return (
     <>
       <MainContainer>
-        <div className="flex flex-col gap-6 overflow-x-hidden overflow-y-auto max-h-[75vh] rounded-2xl p-4">
+        <div className="flex flex-col gap-6">
           <div className="flex items-center gap-3">
             <button onClick={() => navegarSeguro("/usuarios")} disabled={guardando} className="text-gray-700 transition-colors hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed">
               <ArrowLeft size={26} weight="bold" />

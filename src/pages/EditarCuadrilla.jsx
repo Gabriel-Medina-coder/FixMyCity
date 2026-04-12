@@ -4,7 +4,7 @@ import MainContainer from "../Components/MainContainer";
 import {
   ArrowLeft, Trash, MagnifyingGlass, Plus, UsersThree, Warning, X, UserMinus, UserPlus, Crown, Pause, CheckCircle,
 } from "@phosphor-icons/react";
-import logoStarSoft from "../assets/StarSoft.png";
+
 import { cuadrillasApi } from "../api/cuadrillas";
 import { useToast } from "../hooks/useToast";
 
@@ -314,12 +314,8 @@ function EditarCuadrilla() {
           {error && <p className="text-sm text-red-500">{error}</p>}
 
           <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-2">
-            {/* Miembros actuales */}
+            {/* Izquierda: Miembros + Municipio */}
             <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-center py-8 bg-gray-100 rounded-2xl">
-                <img src={logoStarSoft} alt="Icono cuadrilla" className="object-contain w-36 h-36 opacity-80" />
-              </div>
-
               <div className="flex flex-col flex-1 gap-3 p-5 bg-white shadow-sm rounded-2xl">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -367,10 +363,11 @@ function EditarCuadrilla() {
                     <div key={`empty-${i}`} className="h-10 bg-gray-100 border border-gray-300 border-dashed rounded-xl" />
                   ))}
                 </div>
+
               </div>
             </div>
 
-            {/* Voluntarios disponibles */}
+            {/* Derecha: Voluntarios disponibles */}
             <div className="flex flex-col gap-4">
               <div className="flex flex-col flex-1 gap-4 p-5 bg-white shadow-sm rounded-2xl">
                 <div className="flex items-center gap-2">

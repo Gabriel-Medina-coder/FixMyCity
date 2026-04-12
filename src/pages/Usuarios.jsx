@@ -261,7 +261,7 @@ function Usuarios() {
                     <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-white shadow-sm rounded-2xl">
 
                         {/* Un solo contenedor con scroll — encabezado sticky */}
-                        <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto max-h-[55vh]">
+                        <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
                             <table className="w-full min-w-[920px] text-sm">
 
                                 <thead className="sticky top-0 z-10 bg-white border-b-2 border-gray-200">

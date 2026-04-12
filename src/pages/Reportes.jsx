@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
 import AsyncState from "../Components/AsyncState";
-import { Warning, Eye, FunnelSimple, FilePdf, X } from "@phosphor-icons/react";
+import { Warning, Eye, FunnelSimple, FilePdf, X, Trash } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { useToast } from "../hooks/useToast";
@@ -398,7 +398,7 @@ function ReportRowSkeleton() {
 function Reportes() {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const { error: showError } = useToast();
+    const { success, error: showError } = useToast();
     const [reportes, setReportes] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
@@ -407,6 +407,8 @@ function Reportes() {
     const [mostrarFiltro, setMostrarFiltro] = useState(false);
     const [pagina, setPagina] = useState(1);
     const [modalReporte, setModalReporte] = useState(false);
+    const [modalEliminar, setModalEliminar] = useState(null);
+    const [eliminando, setEliminando] = useState(false);
     const [totalPaginas, setTotalPaginas] = useState(0);
     const [totalElementos, setTotalElementos] = useState(0);
 
@@ -439,6 +441,23 @@ function Reportes() {
             setLoading(false);
         }
     }, [pagina, showError]);
+
+    const handleEliminar = async () => {
+        if (!modalEliminar) return;
+        setEliminando(true);
+        try {
+            await reportesApi.deleteReport(modalEliminar.id);
+            success("Reporte eliminado correctamente");
+            setModalEliminar(null);
+            await loadReportes();
+        } catch (err) {
+            const msg = formatApiError(err, { action: "eliminar el reporte" });
+            setModalEliminar(null);
+            showError(msg);
+        } finally {
+            setEliminando(false);
+        }
+    };
 
     const limpiarFiltros = () => {
         setBuscar("");
@@ -531,7 +550,7 @@ function Reportes() {
                     <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-white shadow-sm rounded-2xl">
 
                         {/* Un solo contenedor con scroll — encabezado sticky */}
-                        <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto max-h-[55vh]">
+                        <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
                             <table className="w-full min-w-[720px] text-sm">
 
                                 <thead className="sticky top-0 z-10 bg-white border-b-2 border-gray-200">
@@ -580,13 +599,24 @@ function Reportes() {
                           </span>
                                             </td>
                                             <td className="px-6 py-3 text-center">
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); navigate(`/reportes/${r.id}`); }}
-                                                    className="text-gray-700 transition-colors hover:text-purple-600"
-                                                    title="Ver detalle"
-                                                >
-                                                    <Eye size={22} weight="fill" />
-                                                </button>
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); navigate(`/reportes/${r.id}`); }}
+                                                        className="text-gray-700 transition-colors hover:text-purple-600"
+                                                        title="Ver detalle"
+                                                    >
+                                                        <Eye size={22} weight="fill" />
+                                                    </button>
+                                                    {r.status === "REGISTERED" && (
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); setModalEliminar(r); }}
+                                                            className="text-gray-400 transition-colors hover:text-red-500"
+                                                            title="Eliminar reporte"
+                                                        >
+                                                            <Trash size={22} weight="fill" />
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </td>
                                         </tr>
                                     ))
@@ -631,6 +661,41 @@ function Reportes() {
                     onClose={() => setModalReporte(false)}
                     municipioInicial={user?.municipality ?? ""}
                 />
+            )}
+
+            {modalEliminar && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center">
+                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setModalEliminar(null)} />
+                    <div className="relative flex flex-col items-center w-full max-w-sm gap-6 px-10 py-8 mx-4 bg-white shadow-2xl rounded-3xl">
+                        <button onClick={() => setModalEliminar(null)} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
+                            <X size={20} weight="bold" />
+                        </button>
+                        <div className="flex items-center justify-center w-16 h-16 bg-red-100 rounded-full">
+                            <Warning size={32} weight="fill" className="text-red-500" />
+                        </div>
+                        <div className="flex flex-col items-center gap-2 text-center">
+                            <h2 className="text-lg font-bold text-gray-900">¿Eliminar reporte?</h2>
+                            <p className="text-sm text-gray-600">Esta acción no se puede deshacer.</p>
+                            <p className="text-base font-bold text-purple-600">[{modalEliminar.title}]</p>
+                        </div>
+                        <div className="flex w-full gap-3">
+                            <button
+                                onClick={() => setModalEliminar(null)}
+                                disabled={eliminando}
+                                className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                onClick={handleEliminar}
+                                disabled={eliminando}
+                                className="flex-1 py-3 text-sm font-semibold text-white bg-red-500 shadow-md rounded-2xl hover:bg-red-600 disabled:opacity-50"
+                            >
+                                {eliminando ? "..." : "Eliminar"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </>
     );

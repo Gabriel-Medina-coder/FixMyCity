@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "../hooks/useToast";
 import MainContainer from "../Components/MainContainer";
 import {
-  ArrowLeft, UsersThree, MagnifyingGlass, Plus, X, UserPlus, Warning, Crown,
+  ArrowLeft, UsersThree, MagnifyingGlass, Plus, X, UserPlus, Warning, Crown, MapPin,
 } from "@phosphor-icons/react";
-import logoStarSoft from "../assets/StarSoft.png";
+
 import { cuadrillasApi } from "../api/cuadrillas";
 import { MUNICIPIOS_MORELOS } from "../constants/municipios";
 
@@ -102,7 +102,8 @@ function RegistrarCuadrilla() {
   const [voluntariosDisponibles, setVoluntariosDisponibles] = useState([]);
   const [miembros, setMiembros] = useState([]);
   const [municipality, setMunicipality] = useState("");
-  const [description, setDescription] = useState("");
+  const [cargandoVols, setCargandoVols] = useState(false);
+
   const [buscar, setBuscar] = useState("");
   const [modalAgregar, setModalAgregar] = useState(null);
   const [modalSalir, setModalSalir] = useState(false);
@@ -111,22 +112,24 @@ function RegistrarCuadrilla() {
   const [modalError, setModalError] = useState("");
 
   useEffect(() => {
-    Promise.all([
-      cuadrillasApi.getVolunteers(),
-      cuadrillasApi.getAll(),
-    ]).then(([volsRes, squadsRes]) => {
-      const vols = (() => { const d = volsRes?.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
-      const squads = (() => { const d = squadsRes?.data; return Array.isArray(d) ? d : (d?.content ?? []); })();
+    if (!municipality) {
+      setVoluntariosDisponibles([]);
+      return;
+    }
+    setCargandoVols(true);
+    cuadrillasApi.getAvailableVolunteersByMunicipality(municipality)
+      .then((res) => {
+        const d = res?.data;
+        setVoluntariosDisponibles(Array.isArray(d) ? d : (d?.content ?? []));
+      })
+      .catch(() => {
+        showError("No se pudo cargar la lista de voluntarios");
+        setVoluntariosDisponibles([]);
+      })
+      .finally(() => setCargandoVols(false));
+  }, [municipality]);
 
-      const usernamesEnCuadrilla = new Set(
-        squads.flatMap((s) => (s.members ?? []).map((m) => m.username))
-      );
-
-      setVoluntariosDisponibles(vols.filter((v) => !usernamesEnCuadrilla.has(v.username)));
-    });
-  }, []);
-
-  const hayCambios = miembros.length > 0 || municipality.trim() !== "" || description.trim() !== "";
+  const hayCambios = miembros.length > 0 || municipality.trim() !== "";
 
   const navegarSeguro = (ruta) => {
     if (hayCambios) {
@@ -178,7 +181,7 @@ function RegistrarCuadrilla() {
       const lider = miembros.find((m) => m.rol === "Líder") ?? miembros[0];
       await cuadrillasApi.create(
         municipality.trim(),
-        description.trim() || undefined,
+        undefined,
         miembros.map((m) => m.username),
         lider?.username
       );
@@ -210,7 +213,7 @@ function RegistrarCuadrilla() {
           </button>
         }
       >
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col h-full gap-6">
           <div className="flex items-center gap-3">
             <button onClick={() => navegarSeguro("/cuadrillas")} className="text-gray-700 transition-colors hover:text-gray-900">
               <ArrowLeft size={26} weight="bold" />
@@ -218,77 +221,61 @@ function RegistrarCuadrilla() {
             <h1 className="text-2xl font-bold text-gray-900">Registrar cuadrilla</h1>
           </div>
 
-          {/* Campos requeridos */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-semibold text-gray-700">Municipio *</label>
-              <select
-                value={municipality}
-                onChange={(e) => setMunicipality(e.target.value)}
-                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white appearance-none cursor-pointer"
-              >
-                <option value="">Selecciona un municipio</option>
-                {MUNICIPIOS_MORELOS.map((m) => (
-                  <option key={m} value={m}>{m}</option>
+          <div className="grid flex-1 min-h-0 grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Izquierda: Miembros + Municipio */}
+            <div className="flex flex-col gap-3 p-5 bg-white shadow-sm rounded-2xl overflow-y-auto">
+              <div className="flex items-center gap-2">
+                <UsersThree size={22} weight="fill" className="text-gray-800" />
+                <h2 className="text-lg font-bold text-gray-900">Miembros</h2>
+                <span className="ml-auto text-xs text-gray-400">{miembros.length}/{MAX_MIEMBROS}</span>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {miembros.map(({ username, rol }) => (
+                  <div key={username} className="flex items-center justify-between px-4 py-3 bg-white border border-gray-200 shadow-sm rounded-xl">
+                    <div className="flex items-center gap-2">
+                      {rol === "Líder" && <Crown size={16} weight="fill" className="flex-shrink-0 text-yellow-500" />}
+                      <span className="text-sm font-medium text-gray-800">{username}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${rol === "Líder" ? "bg-red-500 text-white" : "bg-green-500 text-white"}`}>
+                        {rol}
+                      </span>
+                      <button onClick={() => handleEliminar(username)} className="text-gray-400 transition-colors hover:text-red-500">
+                        <X size={16} weight="bold" />
+                      </button>
+                    </div>
+                  </div>
                 ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-semibold text-gray-700">Descripción</label>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Descripción opcional"
-                maxLength={500}
-                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Miembros seleccionados */}
-            <div className="flex flex-col gap-5">
-              <div className="flex items-center justify-center py-10 bg-gray-100 rounded-2xl">
-                <img src={logoStarSoft} alt="Icono cuadrilla" className="object-contain w-36 h-36 opacity-80" />
+                {Array.from({ length: espaciosLibres }).map((_, i) => (
+                  <div key={`empty-${i}`} className="flex items-center gap-3 px-4 py-3 bg-gray-100 border border-gray-200 rounded-xl">
+                    <Plus size={18} weight="bold" className="flex-shrink-0 text-gray-400" />
+                    <span className="text-sm text-gray-400">Agregar voluntario</span>
+                  </div>
+                ))}
               </div>
 
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2">
-                  <UsersThree size={22} weight="fill" className="text-gray-800" />
-                  <h2 className="text-lg font-bold text-gray-900">Miembros</h2>
-                  <span className="ml-auto text-xs text-gray-400">{miembros.length}/{MAX_MIEMBROS}</span>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  {miembros.map(({ username, rol }) => (
-                    <div key={username} className="flex items-center justify-between px-4 py-3 bg-white border border-gray-200 shadow-sm rounded-xl">
-                      <div className="flex items-center gap-2">
-                        {rol === "Líder" && <Crown size={16} weight="fill" className="flex-shrink-0 text-yellow-500" />}
-                        <span className="text-sm font-medium text-gray-800">{username}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${rol === "Líder" ? "bg-red-500 text-white" : "bg-green-500 text-white"}`}>
-                          {rol}
-                        </span>
-                        <button onClick={() => handleEliminar(username)} className="text-gray-400 transition-colors hover:text-red-500">
-                          <X size={16} weight="bold" />
-                        </button>
-                      </div>
-                    </div>
+              <hr className="border-gray-100" />
+              <div className="flex items-center gap-2">
+                <MapPin size={22} weight="fill" className="text-gray-800" />
+                <h2 className="text-lg font-bold text-gray-900">Municipio *</h2>
+              </div>
+              <div className="flex flex-col gap-1">
+                <select
+                  value={municipality}
+                  onChange={(e) => { setMunicipality(e.target.value); setMiembros([]); }}
+                  className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white appearance-none cursor-pointer"
+                >
+                  <option value="">Selecciona un municipio</option>
+                  {MUNICIPIOS_MORELOS.map((m) => (
+                    <option key={m} value={m}>{m}</option>
                   ))}
-                  {Array.from({ length: espaciosLibres }).map((_, i) => (
-                    <div key={`empty-${i}`} className="flex items-center gap-3 px-4 py-3 bg-gray-100 border border-gray-200 rounded-xl">
-                      <Plus size={18} weight="bold" className="flex-shrink-0 text-gray-400" />
-                      <span className="text-sm text-gray-400">Agregar voluntario</span>
-                    </div>
-                  ))}
-                </div>
+                </select>
               </div>
             </div>
 
-            {/* Voluntarios disponibles */}
-            <div className="flex flex-col gap-4">
+            {/* Derecha: Voluntarios disponibles */}
+            <div className="flex flex-col gap-4 overflow-y-auto">
               <div className="flex flex-col flex-1 gap-4 p-5 bg-white shadow-sm rounded-2xl">
                 <div className="flex items-center gap-2">
                   <Warning size={20} weight="fill" className="text-gray-800" />
@@ -307,7 +294,11 @@ function RegistrarCuadrilla() {
                 </div>
 
                 <div className="flex flex-col gap-2 overflow-y-auto max-h-[380px]">
-                  {filtrados.length > 0 ? (
+                  {!municipality ? (
+                    <p className="py-6 text-sm text-center text-gray-400">Selecciona un municipio para ver los voluntarios disponibles</p>
+                  ) : cargandoVols ? (
+                    <p className="py-6 text-sm text-center text-gray-400">Cargando voluntarios...</p>
+                  ) : filtrados.length > 0 ? (
                     filtrados.map((v) => (
                       <button
                         key={v.id ?? v.username}
@@ -324,7 +315,7 @@ function RegistrarCuadrilla() {
                     ))
                   ) : (
                     <p className="py-6 text-sm text-center text-gray-400">
-                      {buscar ? "Sin resultados" : "No hay voluntarios disponibles"}
+                      {buscar ? "Sin resultados" : "No hay voluntarios disponibles en este municipio"}
                     </p>
                   )}
                 </div>

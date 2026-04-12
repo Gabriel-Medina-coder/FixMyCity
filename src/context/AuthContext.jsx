@@ -13,8 +13,7 @@ async function fetchModulesForAdmin(username) {
     const response = await modulosApi.getByUser(username);
     const rawModules = Array.isArray(response?.data) ? response.data : [];
     return normalizeUserModules(rawModules);
-  } catch (err) {
-    console.error("Error fetching modules:", err);
+  } catch {
     // Bloquear acceso a modulos restringidos si no se puede confirmar permisos.
     return [];
   }
@@ -54,8 +53,7 @@ export function AuthProvider({ children }) {
             modules,
           };
           setUser(userData);
-        } catch (err) {
-          console.error("Error decoding token:", err);
+        } catch {
           clearAccessToken();
         }
       } else {

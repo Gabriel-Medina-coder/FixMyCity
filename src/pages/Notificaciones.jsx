@@ -18,6 +18,7 @@ const POR_PAGINA_API = 20;
 const TIPOS_POR_MODULO = {
   Reportes:    ["REPORT_ASSIGNED", "STATUS_CHANGED", "REPORT_REJECTED", "DUPLICATE_REPORT"],
   Cuadrillas:  ["APPLICATION_RESOLVED", "LEADER_APPLICATION", "NEW_VOLUNTEER", "LEADER_LEFT"],
+  Usuarios:    ["NEW_VOLUNTEER", "LEADER_APPLICATION", "APPLICATION_RESOLVED"],
   Asignaciones:["REPORT_ASSIGNED"],
 };
 
@@ -130,6 +131,8 @@ function Notificaciones() {
 
   useEffect(() => {
     loadNotificaciones();
+    const intervalo = setInterval(loadNotificaciones, 10_000);
+    return () => clearInterval(intervalo);
   }, [loadNotificaciones]);
 
   const noLeidas = notificaciones.filter((n) => !n.read).length;
@@ -184,8 +187,9 @@ function Notificaciones() {
       } catch (err) {
         console.warn("No se pudo marcar como leida tras resolver postulacion:", err);
       }
+      const nuevoStatus = aprobar ? "APPROVED" : "REJECTED";
       setNotificaciones((prev) =>
-        prev.map((x) => x.id === notifId ? { ...x, read: true, _resolved: true } : x)
+        prev.map((x) => x.id === notifId ? { ...x, read: true, referenceStatus: nuevoStatus } : x)
       );
     } catch (err) {
       const action = aprobar ? "aprobar la postulacion" : "rechazar la postulacion";
@@ -198,12 +202,11 @@ function Notificaciones() {
   const esAccionable = (n) =>
     ACTION_TYPES.has(n.type) &&
     n.referenceId != null &&
-    !n.read &&
-    !n._resolved;
+    n.referenceStatus === "PENDING";
 
   return (
     <MainContainer searchValue={buscar} onSearch={setBuscar}>
-      <div className="flex flex-col h-full gap-6">
+      <div className="flex flex-col h-full min-h-0 gap-6 overflow-hidden">
 
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -256,7 +259,7 @@ function Notificaciones() {
         </div>
 
         {/* Lista */}
-        <div className="flex flex-col gap-3 overflow-y-auto max-h-[60vh]">
+        <div className="flex flex-col flex-1 min-h-0 gap-3 overflow-y-auto">
           {loading ? (
             <div className="flex flex-col gap-3">
               <NotificationSkeleton />

@@ -4,27 +4,52 @@ const BASE_URL = import.meta.env.VITE_API_URL
 const TOKEN_STORAGE_KEY = 'fmc_token'
 
 // ─── Caché en memoria para GET ────────────────────────────────────────────────
-// Los datos se guardan solo mientras la pestaña está abierta.
-// Se borran automáticamente al mutar datos (POST/PUT/PATCH/DELETE).
-const CACHE_TTL = 60_000 // 60 segundos
+// TTL diferenciado por tipo de recurso.
+// 0 = sin caché (siempre va al backend).
+const CACHE_TTLS = {
+  '/notifications': 0,       // siempre fresco
+  '/reports':       20_000,  // 20 s
+  '/users':         30_000,  // 30 s
+  '/squads':        60_000,  // 60 s
+}
+const DEFAULT_TTL = 60_000
+
 const cache = new Map()
 let authEventDispatched = false
 
-function dispatchUnauthorized(detail) {
-  if (authEventDispatched) return
-  authEventDispatched = true
-  window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail }))
+function getCacheTTL(path) {
+  for (const [prefix, ttl] of Object.entries(CACHE_TTLS)) {
+    if (path.startsWith(prefix)) return ttl
+  }
+  return DEFAULT_TTL
 }
 
 function getCached(path) {
+  const ttl = getCacheTTL(path)
+  if (ttl === 0) return null
   const entry = cache.get(path)
   if (!entry) return null
-  if (Date.now() - entry.ts > CACHE_TTL) { cache.delete(path); return null }
+  if (Date.now() - entry.ts > ttl) { cache.delete(path); return null }
   return entry.data
 }
 
 function setCached(path, data) {
+  if (getCacheTTL(path) === 0) return
   cache.set(path, { data, ts: Date.now() })
+}
+
+// Invalida solo las entradas que empiecen por el prefijo dado.
+// Ej: clearCacheByPrefix('/squads') borra /squads, /squads/1, /squads/1/members…
+function clearCacheByPrefix(prefix) {
+  for (const key of cache.keys()) {
+    if (key.startsWith(prefix)) cache.delete(key)
+  }
+}
+
+// Extrae el primer segmento de la ruta: /squads/1/members → /squads
+function getInvalidationPrefix(path) {
+  const match = path.match(/^(\/[^/?]+)/)
+  return match ? match[1] : null
 }
 
 export function clearCache() {
@@ -49,15 +74,22 @@ export function clearAccessToken() {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
   clearCache()
 }
+
+function dispatchUnauthorized(detail) {
+  if (authEventDispatched) return
+  authEventDispatched = true
+  window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail }))
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 
 async function request(path, options = {}) {
-  const method = (options.method ?? 'GET').toUpperCase()
+  const { noCache, ...fetchOptions } = options
+  const method = (fetchOptions.method ?? 'GET').toUpperCase()
   const token = getAccessToken()
 
   const isAuthEndpoint = path.startsWith('/auth')
 
-  // Evita solicitar al backend con un token ya expirado.
   if (!isAuthEndpoint && token && isTokenExpired(token)) {
     clearAccessToken()
     clearCache()
@@ -73,8 +105,8 @@ async function request(path, options = {}) {
     throw expiredError
   }
 
-  // Devolver desde caché si es GET y hay entrada válida
-  if (method === 'GET') {
+  // Devolver desde caché si es GET, no se fuerza refresco y hay entrada válida
+  if (method === 'GET' && !noCache) {
     const cached = getCached(path)
     if (cached !== null) return cached
   }
@@ -83,9 +115,9 @@ async function request(path, options = {}) {
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
+      ...fetchOptions.headers,
     },
-    ...options,
+    ...fetchOptions,
   })
 
   const contentType = response.headers.get('content-type')
@@ -110,7 +142,6 @@ async function request(path, options = {}) {
     throw error
   }
 
-  // Guardar en caché solo respuestas GET exitosas
   const payload = {
     data: json?.data ?? json,
     message: json?.message,
@@ -120,19 +151,19 @@ async function request(path, options = {}) {
   if (method === 'GET') {
     setCached(path, payload)
   } else {
-    // Cualquier mutación invalida todo el caché
-    clearCache()
+    // Mutación: invalida solo el recurso afectado, no todo el caché
+    const prefix = getInvalidationPrefix(path)
+    if (prefix) clearCacheByPrefix(prefix)
+    else clearCache()
   }
 
   return payload
 }
 
 export const api = {
-  get:    (path)        => request(path, { method: 'GET' }),
-  post:   (path, body)  => request(path, { method: 'POST',  body: JSON.stringify(body) }),
-  put:    (path, body)  => request(path, { method: 'PUT',   body: JSON.stringify(body) }),
-  patch:  (path, body)  => request(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
-  delete: (path)        => request(path, { method: 'DELETE' }),
+  get:    (path, options = {}) => request(path, { method: 'GET',    ...options }),
+  post:   (path, body)         => request(path, { method: 'POST',   body: JSON.stringify(body) }),
+  put:    (path, body)         => request(path, { method: 'PUT',    body: JSON.stringify(body) }),
+  patch:  (path, body)         => request(path, { method: 'PATCH',  body: body ? JSON.stringify(body) : undefined }),
+  delete: (path)               => request(path, { method: 'DELETE' }),
 }
-
-

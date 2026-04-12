@@ -60,8 +60,8 @@ function Sidebar({ sidebarActions, extraActions }) {
     try {
       await logout();
       success("Sesión cerrada correctamente");
-    } catch (err) {
-      console.error("Error during logout:", err);
+    } catch {
+      // logout() maneja su propio cleanup internamente
     }
   };
 

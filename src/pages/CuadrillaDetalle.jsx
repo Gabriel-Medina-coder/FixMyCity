@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import MainContainer from "../Components/MainContainer";
-import { ArrowLeft, Pencil, UsersThree, Plus, Pause, CheckCircle, X } from "@phosphor-icons/react";
-import logoStarSoft from "../assets/StarSoft.png";
+import { ArrowLeft, Pencil, UsersThree, Plus, Pause, CheckCircle, X, MapPin, FileText } from "@phosphor-icons/react";
+
 import { cuadrillasApi } from "../api/cuadrillas";
+import { reportesApi } from "../api/reportes";
 import { useToast } from "../hooks/useToast";
 
 const STATUS_LABEL = { ACTIVE: "Activo", INACTIVE: "Inactivo", PAUSED: "Pausado" };
@@ -11,6 +12,25 @@ const STATUS_BADGE = {
   ACTIVE:   "bg-green-500 text-white",
   INACTIVE: "bg-gray-400 text-white",
   PAUSED:   "bg-yellow-400 text-white",
+};
+
+const REPORTE_STATUS_LABEL = {
+  REGISTERED:   "Registrado",
+  PENDING_VOTE: "En votación",
+  ACCEPTED:     "Aceptado",
+  ON_THE_WAY:   "En camino",
+  IN_PROGRESS:  "En proceso",
+  CLOSED:       "Cerrado",
+  REJECTED:     "Rechazado",
+};
+const REPORTE_STATUS_BADGE = {
+  REGISTERED:   "bg-blue-400 text-white",
+  PENDING_VOTE: "bg-purple-400 text-white",
+  ACCEPTED:     "bg-yellow-400 text-white",
+  ON_THE_WAY:   "bg-sky-400 text-white",
+  IN_PROGRESS:  "bg-orange-400 text-white",
+  CLOSED:       "bg-green-500 text-white",
+  REJECTED:     "bg-red-500 text-white",
 };
 const ROL_LABEL = { LEADER: "Líder", MEMBER: "Voluntario" };
 const ROL_BADGE = { LEADER: "bg-red-500 text-white", MEMBER: "bg-green-500 text-white" };
@@ -63,6 +83,7 @@ function CuadrillaDetalle() {
   const { id } = useParams();
   const { success, error: showError } = useToast();
   const [cuadrilla, setCuadrilla] = useState(null);
+  const [historial, setHistorial] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [accionando, setAccionando] = useState(false);
@@ -70,13 +91,18 @@ function CuadrillaDetalle() {
   const [modalReactivar, setModalReactivar] = useState(false);
 
   useEffect(() => {
-    cuadrillasApi
-      .getAll()
-      .then((res) => {
-        const list = Array.isArray(res?.data) ? res.data : (res?.data?.content ?? []);
+    Promise.all([
+      cuadrillasApi.getAll(),
+      reportesApi.getBySquad(id, { size: 200 }),
+    ])
+      .then(([squadsRes, historialRes]) => {
+        const list = Array.isArray(squadsRes?.data) ? squadsRes.data : (squadsRes?.data?.content ?? []);
         const found = list.find((c) => String(c.id) === String(id));
         if (!found) setError("Cuadrilla no encontrada");
         else setCuadrilla(found);
+
+        const hData = historialRes?.data;
+        setHistorial(Array.isArray(hData) ? hData : (hData?.content ?? []));
       })
       .catch(() => setError("No se pudo cargar la cuadrilla"))
       .finally(() => setLoading(false));
@@ -156,7 +182,7 @@ function CuadrillaDetalle() {
         </button>
       }
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col h-full gap-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button onClick={() => navigate("/cuadrillas")} className="text-gray-700 transition-colors hover:text-gray-900">
@@ -198,50 +224,68 @@ function CuadrillaDetalle() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="flex flex-col gap-5">
-            <div className="flex items-center justify-center py-10 bg-gray-100 rounded-2xl">
-              <img src={logoStarSoft} alt="Icono cuadrilla" className="object-contain w-40 h-40 opacity-80" />
+        <div className="grid flex-1 min-h-0 grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Izquierda: Miembros + Municipio */}
+          <div className="flex flex-col gap-4 p-5 bg-white shadow-sm rounded-2xl overflow-y-auto">
+            <div className="flex items-center gap-2">
+              <UsersThree size={22} weight="fill" className="text-gray-800" />
+              <h2 className="text-lg font-bold text-gray-900">Miembros</h2>
+              <span className="ml-auto text-xs text-gray-400">{miembros.length} integrante{miembros.length !== 1 ? "s" : ""}</span>
             </div>
 
-            <div className="flex flex-col gap-4 p-5 bg-white shadow-sm rounded-2xl">
-              <div className="flex items-center gap-2">
-                <UsersThree size={22} weight="fill" className="text-gray-800" />
-                <h2 className="text-lg font-bold text-gray-900">Miembros</h2>
-                <span className="ml-auto text-xs text-gray-400">{miembros.length} integrante{miembros.length !== 1 ? "s" : ""}</span>
+            {miembros.length === 0 ? (
+              <p className="text-sm text-center text-gray-400 py-4">Sin miembros asignados</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {miembros.map((m) => (
+                  <div key={m.userId} className="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-xl">
+                    <span className="text-sm font-medium text-gray-800">{m.username}</span>
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${ROL_BADGE[m.role] ?? "bg-gray-200 text-gray-700"}`}>
+                      {ROL_LABEL[m.role] ?? m.role}
+                    </span>
+                  </div>
+                ))}
               </div>
+            )}
 
-              {miembros.length === 0 ? (
-                <p className="text-sm text-center text-gray-400 py-4">Sin miembros asignados</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {miembros.map((m) => (
-                    <div key={m.userId} className="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-xl">
-                      <span className="text-sm font-medium text-gray-800">{m.username}</span>
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${ROL_BADGE[m.role] ?? "bg-gray-200 text-gray-700"}`}>
-                        {ROL_LABEL[m.role] ?? m.role}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <hr className="border-gray-100" />
+            <div className="flex items-center gap-2">
+              <MapPin size={22} weight="fill" className="text-gray-800" />
+              <h2 className="text-lg font-bold text-gray-900">Municipio</h2>
             </div>
+            <p className="text-sm text-gray-700">{cuadrilla.municipality ?? "-"}</p>
           </div>
 
-          <div className="flex flex-col gap-4 p-5 bg-white shadow-sm rounded-2xl">
-            <h2 className="text-lg font-bold text-gray-900">Información</h2>
-            <div className="flex flex-col gap-3">
-              <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Municipio</p>
-                <p className="text-sm text-gray-800 mt-1">{cuadrilla.municipality ?? "-"}</p>
-              </div>
-              {cuadrilla.description && (
-                <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Descripción</p>
-                  <p className="text-sm text-gray-800 mt-1">{cuadrilla.description}</p>
-                </div>
-              )}
+          {/* Derecha: Historial */}
+          <div className="flex flex-col gap-3 p-5 bg-white shadow-sm rounded-2xl overflow-y-auto">
+            <div className="flex items-center gap-2">
+              <FileText size={22} weight="fill" className="text-gray-800" />
+              <h2 className="text-lg font-bold text-gray-900">Historial de reportes</h2>
+              <span className="ml-auto text-xs text-gray-400">{historial.length} reporte{historial.length !== 1 ? "s" : ""}</span>
             </div>
+
+            {historial.length === 0 ? (
+              <p className="py-8 text-sm text-center text-gray-400">Esta cuadrilla no tiene reportes asignados</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {historial.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => navigate(`/reportes/${r.id}`)}
+                    className="flex items-center gap-3 px-4 py-3 text-left bg-gray-50 rounded-xl hover:bg-purple-50 transition-colors"
+                  >
+                    <CheckCircle size={18} weight="fill" className="flex-shrink-0 text-green-500" />
+                    <div className="flex flex-col flex-1 min-w-0">
+                      <span className="text-sm font-medium text-gray-800 truncate">{r.title}</span>
+                      <span className="text-xs text-gray-400">{r.municipality ?? r.address ?? ""}</span>
+                    </div>
+                    <span className={`flex-shrink-0 px-2 py-1 rounded-full text-xs font-bold ${REPORTE_STATUS_BADGE[r.status] ?? "bg-gray-200 text-gray-700"}`}>
+                      {REPORTE_STATUS_LABEL[r.status] ?? r.status}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

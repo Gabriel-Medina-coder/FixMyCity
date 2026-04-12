@@ -4,8 +4,9 @@ import { buildQueryString } from './queryBuilder'
 
 export const cuadrillasApi = {
   getAll:                 (params = {})             => api.get(`/squads${buildQueryString(params)}`),
-  getVolunteers:          ()                        => api.get('/users/volunteers'),
-  getAvailableVolunteers: (squadId)                 => api.get(`/squads/${squadId}/available-volunteers`),
+  getVolunteers:          ()                        => api.get('/users/volunteers?size=200'),
+  getAvailableVolunteers:             (squadId)                       => api.get(`/squads/${squadId}/available-volunteers`),
+  getAvailableVolunteersByMunicipality: (municipality)                 => api.get(`/squads/available-volunteers/${encodeURIComponent(municipality)}`),
   create:                 (municipality, description, usernames, initialLeaderUsername) =>
     api.post('/squads', { municipality, description, usernames, initialLeaderUsername }),
   getRemovableMembers:    (squadId)                 => api.get(`/squads/${squadId}/removable-members`),
