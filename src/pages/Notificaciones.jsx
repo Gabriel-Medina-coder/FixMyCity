@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import MainContainer from "../Components/MainContainer";
 import Paginacion from "../Components/Paginacion";
 import AsyncState from "../Components/AsyncState";
@@ -87,30 +87,49 @@ function Notificaciones() {
   const [pagina, setPagina]                 = useState(1);
   const [loadError, setLoadError]           = useState("");
   const [totalPaginas, setTotalPaginas]     = useState(0);
+  const cargaInicial = useRef(true);
 
-  const loadNotificaciones = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
+  const loadNotificaciones = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
+      setLoading(true);
+      setLoadError("");
+    }
     try {
       const res = await notificacionesApi.getAll({
         page: Math.max(pagina - 1, 0),
         size: POR_PAGINA_API,
       });
       const d = res?.data;
-      if (Array.isArray(d)) {
-        setNotificaciones(d);
-        setTotalPaginas(Math.ceil(d.length / POR_PAGINA_API));
+      const content = Array.isArray(d) ? d : (Array.isArray(d?.content) ? d.content : []);
+      const totalPags = Array.isArray(d)
+        ? Math.ceil(d.length / POR_PAGINA_API)
+        : (d?.totalPages ?? Math.ceil(content.length / POR_PAGINA_API));
+
+      if (silencioso) {
+        // Merge silencioso: solo actualiza referenceStatus y agrega notificaciones nuevas
+        setNotificaciones((prev) => {
+          const prevMap = new Map(prev.map((n) => [n.id, n]));
+          const merged = prev.map((n) => {
+            const fresca = content.find((c) => c.id === n.id);
+            if (!fresca) return n;
+            return { ...n, referenceStatus: fresca.referenceStatus };
+          });
+          const nuevas = content.filter((n) => !prevMap.has(n.id));
+          return [...nuevas, ...merged];
+        });
       } else {
-        const content = Array.isArray(d?.content) ? d.content : [];
         setNotificaciones(content);
-        setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA_API));
       }
+
+      setTotalPaginas(totalPags);
     } catch (err) {
-      const message = formatApiError(err, { action: "cargar las notificaciones" });
-      setLoadError(message);
-      showError(message);
+      if (!silencioso) {
+        const message = formatApiError(err, { action: "cargar las notificaciones" });
+        setLoadError(message);
+        showError(message);
+      }
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, [pagina, showError]);
 
@@ -130,8 +149,13 @@ function Notificaciones() {
       )];
 
   useEffect(() => {
-    loadNotificaciones();
-    const intervalo = setInterval(loadNotificaciones, 10_000);
+    if (cargaInicial.current) {
+      cargaInicial.current = false;
+      loadNotificaciones(false);
+    } else {
+      loadNotificaciones(false);
+    }
+    const intervalo = setInterval(() => loadNotificaciones(true), 10_000);
     return () => clearInterval(intervalo);
   }, [loadNotificaciones]);
 
