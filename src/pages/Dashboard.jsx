@@ -1,16 +1,21 @@
 import { useState, useEffect } from "react";
 import { api } from "../api/client";
+import { reportesApi } from "../api/reportes";
 import { useAuth } from "../context/useAuth";
 import MainContainer from "../Components/MainContainer";
 import TopCuadrillas from "../Components/dashboard/TopCuadrillas";
 import EstadoReportes from "../Components/dashboard/EstadoReportes";
 import TablaReportes from "../Components/dashboard/TablaReportes";
 
+const PAGE_SIZE = 20;
+
 function Dashboard() {
   const { user } = useAuth();
-  const [reports, setReports] = useState([]);
-  const [squads, setSquads]   = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [reports, setReports]         = useState([]);
+  const [squads, setSquads]           = useState([]);
+  const [loading, setLoading]         = useState(true);
+  const [page, setPage]               = useState(0);          // 0-based (API)
+  const [totalPaginas, setTotalPaginas] = useState(1);
 
   // null = sin restricción (SUPER_ADMIN), array = módulos permitidos
   const modulos = user?.modules;
@@ -19,22 +24,27 @@ function Dashboard() {
   const verCuadrillas = verTodo || modulos.includes("Cuadrillas");
 
   useEffect(() => {
+    setLoading(true);
     const peticiones = [];
-    if (verReportes)   peticiones.push(api.get("/reports"));
-    else               peticiones.push(Promise.resolve({ data: [] }));
+    if (verReportes)
+      peticiones.push(reportesApi.getAll({ page, size: PAGE_SIZE, sort: "id,desc" }));
+    else
+      peticiones.push(Promise.resolve({ data: { content: [], totalPages: 1 } }));
     if (verCuadrillas) peticiones.push(api.get("/squads"));
     else               peticiones.push(Promise.resolve({ data: [] }));
 
     Promise.all(peticiones)
       .then(([reportsRes, squadsRes]) => {
+        const pageData = reportsRes?.data;
+        setReports(Array.isArray(pageData) ? pageData : (pageData?.content ?? []));
+        setTotalPaginas(pageData?.totalPages ?? 1);
         const toArray = (data) =>
           Array.isArray(data) ? data : (data?.content ?? data?.data ?? []);
-        setReports(toArray(reportsRes?.data));
         setSquads(toArray(squadsRes?.data));
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [verReportes, verCuadrillas]);
+  }, [verReportes, verCuadrillas, page]);
 
   if (verCuadrillas && verReportes) {
     return (
@@ -47,7 +57,14 @@ function Dashboard() {
             </div>
           </div>
           <div className="h-full">
-            <TablaReportes reports={reports} loading={loading} />
+            <TablaReportes
+              reports={reports}
+              loading={loading}
+              page={page + 1}
+              totalPaginas={totalPaginas}
+              pageSize={PAGE_SIZE}
+              onPageChange={(p) => setPage(p - 1)}
+            />
           </div>
         </div>
       </MainContainer>
@@ -62,7 +79,14 @@ function Dashboard() {
             <EstadoReportes reports={reports} loading={loading} />
           </div>
           <div className="h-full">
-            <TablaReportes reports={reports} loading={loading} />
+            <TablaReportes
+              reports={reports}
+              loading={loading}
+              page={page + 1}
+              totalPaginas={totalPaginas}
+              pageSize={PAGE_SIZE}
+              onPageChange={(p) => setPage(p - 1)}
+            />
           </div>
         </div>
       </MainContainer>

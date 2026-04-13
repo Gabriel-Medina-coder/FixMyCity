@@ -607,15 +607,14 @@ function Reportes() {
                                                     >
                                                         <Eye size={22} weight="fill" />
                                                     </button>
-                                                    {r.status === "REGISTERED" && (
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); setModalEliminar(r); }}
-                                                            className="text-gray-400 transition-colors hover:text-red-500"
-                                                            title="Eliminar reporte"
-                                                        >
-                                                            <Trash size={22} weight="fill" />
-                                                        </button>
-                                                    )}
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); setModalEliminar(r); }}
+                                                        className={`text-gray-400 transition-colors hover:text-red-500 ${r.status !== "REGISTERED" ? "invisible" : ""}`}
+                                                        title="Eliminar reporte"
+                                                        tabIndex={r.status !== "REGISTERED" ? -1 : 0}
+                                                    >
+                                                        <Trash size={22} weight="fill" />
+                                                    </button>
                                                 </div>
                                             </td>
                                         </tr>

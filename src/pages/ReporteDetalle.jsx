@@ -398,7 +398,11 @@ function ReporteDetalle() {
     );
   }
 
-  const puedeAsignar = reporte.status === "REGISTERED" || reporte.status === "PENDING_VOTE";
+  const puedeAsignar =
+    reporte.status === "REGISTERED" ||
+    reporte.status === "PENDING_VOTE" ||
+    reporte.status === "REJECTED";
+  const asignarDeshabilitado = asignando || reporte.status === "PENDING_VOTE";
   const esCerrado = reporte.status === "CLOSED";
 
   const fotosApertura = (reporte.photos ?? []).filter((f) => f?.type === "OPENING");
@@ -519,8 +523,8 @@ function ReporteDetalle() {
               {puedeAsignar ? (
                 <button
                   onClick={() => setModalCuadrilla(true)}
-                  disabled={asignando}
-                  className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-gray-700 transition-colors bg-gray-100 hover:bg-gray-200 rounded-xl disabled:opacity-50"
+                  disabled={asignarDeshabilitado}
+                  className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-gray-700 transition-colors bg-gray-100 hover:bg-gray-200 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="flex items-center justify-center flex-shrink-0 w-6 h-6 bg-gray-800 rounded-full">
                     <PlusCircle size={16} weight="fill" className="text-white" />
