@@ -263,7 +263,8 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
     const [generando,   setGenerando]   = useState(false);
     const [error,       setError]       = useState("");
 
-    const hoy = new Date().toISOString().split("T")[0];
+    const _hoy = new Date();
+    const hoy = `${_hoy.getFullYear()}-${String(_hoy.getMonth() + 1).padStart(2, "0")}-${String(_hoy.getDate()).padStart(2, "0")}`;
 
     const handleGenerar = async () => {
         if (!municipio)   { setError("Selecciona un municipio");       return; }
