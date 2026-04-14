@@ -1,6 +1,9 @@
 import { api } from './client'
 
-const hoyStr = () => new Date().toISOString().split('T')[0]
+const hoyStr = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const toISO = (dateStr, endOfDay = false) => {
   if (!endOfDay) return `${dateStr}T00:00:00`
