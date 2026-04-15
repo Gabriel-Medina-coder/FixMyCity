@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { useToast } from "../hooks/useToast";
 import { formatApiError } from "../utils/errorHelpers";
-import { LockKey, User } from "@phosphor-icons/react";
+import { LockKey, User, Eye, EyeSlash } from "@phosphor-icons/react";
 import loginImage from "../assets/LoginImage.svg";
 import nombreStarSoft from "../assets/StarSoftName.png";
 import logoStarSoft from "../assets/StarSoft.png";
@@ -15,6 +15,7 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -86,14 +87,23 @@ function Login() {
                 Contraseña *
               </label>
             </div>
-            <input
-              type="password"
-              placeholder="••••••••••••••••••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-5 py-3 text-sm text-gray-600 placeholder-gray-400 transition-colors bg-transparent border-2 border-[#A14DA0] rounded-full focus:outline-none focus:border-[#7E1F86]"
-            />
+            <div className="flex items-center w-full border-2 border-[#A14DA0] rounded-full focus-within:border-[#7E1F86] transition-colors overflow-hidden">
+              <input
+                type={showPassword ? "text" : "password"}
+                placeholder="••••••••••••••••••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="flex-1 px-5 py-3 text-sm text-gray-600 placeholder-gray-400 bg-transparent focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="pr-4 text-gray-400 transition-colors hover:text-[#A14DA0]"
+              >
+                {showPassword ? <EyeSlash size={18} weight="fill" /> : <Eye size={18} weight="fill" />}
+              </button>
+            </div>
           </div>
 
           {error && <p className="text-sm text-center text-red-500">{error}</p>}
@@ -110,6 +120,7 @@ function Login() {
           <hr className="border-gray-400" />
           <Link
             to="/forgot-password"
+            replace
             className="text-sm font-medium text-center text-[#A14DA0] transition-colors hover:text-[#7E1F86]"
           >
             ¿Olvidaste tu contraseña?

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import {
   LockKey,
   Eye,
@@ -24,7 +24,8 @@ function ResetPassword() {
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error: showError } = useToast();
-  const resetToken = location.state?.resetToken || "";
+  const resetToken = location.state?.resetToken || sessionStorage.getItem("fmc_reset_token") || "";
+  if (!resetToken) return <Navigate to="/forgot-password" replace />;
 
   const validaciones = [
     { texto: "Mínimo 8 caracteres", ok: password.length >= 8 },
@@ -54,7 +55,9 @@ function ResetPassword() {
       await authApi.resetPassword(resetToken, password, confirm);
       success("Contraseña restablecida correctamente", { duration: 3000 });
       setExito(true);
-      setTimeout(() => navigate("/login"), 2000);
+      sessionStorage.removeItem("fmc_reset_email");
+      sessionStorage.removeItem("fmc_reset_token");
+      setTimeout(() => navigate("/login", { replace: true }), 2000);
     } catch (e) {
       const msg = formatApiError(e, { action: "restablecer la contrasena" });
       setError(msg);

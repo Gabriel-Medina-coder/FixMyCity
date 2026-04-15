@@ -62,7 +62,7 @@ function formatFecha(isoString) {
 function formatHora(isoString) {
   if (!isoString) return "-";
   const d = new Date(isoString);
-  return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) + " hrs";
+  return d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
 }
 
 function DetailSkeleton() {
@@ -73,7 +73,7 @@ function DetailSkeleton() {
           <div className="w-8 h-8 bg-gray-200 rounded-lg" />
           <div className="w-64 h-6 bg-gray-200 rounded" />
         </div>
-        <div className="w-36 h-10 bg-gray-200 rounded-xl" />
+        <div className="h-10 bg-gray-200 w-36 rounded-xl" />
       </div>
 
       <div className="grid grid-cols-3 gap-4">
@@ -196,7 +196,6 @@ async function generarPDF(reporte) {
 
   // ── Campos de datos ──────────────────────────────────────
   const campos = [
-    { label: "ID",         value: String(reporte.id ?? "-") },
     { label: "Dirección",  value: reporte.address ?? "-" },
     { label: "Municipio",  value: reporte.municipality ?? "-" },
     { label: "Cuadrilla",  value: reporte.assignedSquad?.name ?? "Sin asignar" },
@@ -312,10 +311,12 @@ function ReporteDetalle() {
     setActionError("");
     try {
       const reporteRes = await reportesApi.getById(id);
-      setReporte(reporteRes?.data);
+      const reporteData = reporteRes?.data;
+      setReporte(reporteData);
 
       try {
-        const squadsRes = await api.get("/squads");
+        const municipality = reporteData?.municipality ?? "";
+        const squadsRes = await api.get(`/squads?size=200&municipality=${encodeURIComponent(municipality)}`);
         const sd = squadsRes?.data;
         const all = Array.isArray(sd) ? sd : (sd?.content ?? []);
         setSquads(all.filter((s) => s.status === "ACTIVE"));
@@ -358,7 +359,7 @@ function ReporteDetalle() {
     setModalCuadrilla(false);
     try {
       await reportesApi.assign(Number(id), squad.id);
-      const res = await reportesApi.getById(id);
+      const res = await api.get(`/reports/${id}`, { noCache: true });
       setReporte(res?.data);
       success("Reporte asignado a la cuadrilla");
     } catch (e) {
@@ -407,8 +408,8 @@ function ReporteDetalle() {
 
   const fotosApertura = (reporte.photos ?? []).filter((f) => f?.type === "OPENING");
   const fotasCierre = reporte.closingPhotos ?? (reporte.photos ?? []).filter((f) => f?.type === "CLOSING");
-  const fotosAperturaParaMostrar = [...fotosApertura, null, null, null].slice(0, 3);
-  const fotasCierreParaMostrar = [...fotasCierre, null, null, null].slice(0, 3);
+  const fotosAperturaParaMostrar = fotosApertura.slice(0, 3);
+  const fotasCierreParaMostrar = [...(Array.isArray(fotasCierre) ? fotasCierre : [])].slice(0, 3);
 
   return (
     <MainContainer>
@@ -448,7 +449,7 @@ function ReporteDetalle() {
               <button
                 onClick={() => setModalEliminar(true)}
                 disabled={eliminando}
-                className="flex items-center justify-center w-9 h-9 rounded-full bg-red-100 text-red-500 hover:bg-red-200 transition-colors disabled:opacity-40"
+                className="flex items-center justify-center text-red-500 transition-colors bg-red-100 rounded-full w-9 h-9 hover:bg-red-200 disabled:opacity-40"
                 title="Eliminar reporte"
               >
                 <Trash size={18} weight="fill" />
@@ -467,29 +468,25 @@ function ReporteDetalle() {
 
         {/* Fotos de apertura */}
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Evidencia</p>
-          <div className="grid grid-cols-3 gap-4">
-            {fotosAperturaParaMostrar.slice(0, 3).map((foto, i) => (
+          <p className="text-xs font-semibold tracking-wide text-gray-400 uppercase">Evidencia</p>
+          <div className="flex gap-4 justify-center">
+            {fotosAperturaParaMostrar.map((foto, i) => (
               <div
                 key={i}
-                className="overflow-hidden bg-gray-100 border border-gray-200 aspect-square rounded-xl"
+                className="w-1/4 overflow-hidden bg-gray-100 border border-gray-200 aspect-square rounded-xl flex-shrink-0"
               >
-                {foto?.filePath ? (
-                  <img
-                    src={foto.filePath}
-                    alt={`Evidencia ${i + 1}`}
-                    className="object-cover w-full h-full"
-                  />
-                ) : (
-                  <CheckerPlaceholder />
-                )}
+                <img
+                  src={foto.filePath}
+                  alt={`Evidencia ${i + 1}`}
+                  className="object-cover w-full h-full"
+                />
               </div>
             ))}
           </div>
         </div>
 
         {actionError && (
-          <div className="px-4 py-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl">
+          <div className="px-4 py-3 text-sm text-red-600 border border-red-200 bg-red-50 rounded-xl">
             {actionError}
           </div>
         )}
@@ -498,26 +495,26 @@ function ReporteDetalle() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-                <MapPin size={16} weight="fill" /> Dirección
+              <div className="flex items-center gap-2 text-base font-semibold text-gray-700">
+                <MapPin size={17} weight="fill" /> Dirección
               </div>
-              <p className="pb-2 text-sm text-gray-800 border-b border-gray-300">
+              <p className="pb-2 text-base text-gray-800 border-b border-gray-300">
                 {reporte.address ?? "-"}
               </p>
             </div>
 
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-                <Buildings size={16} weight="fill" /> Municipio
+              <div className="flex items-center gap-2 text-base font-semibold text-gray-700">
+                <Buildings size={17} weight="fill" /> Municipio
               </div>
-              <p className="pb-2 text-sm text-gray-800 border-b border-gray-300">
+              <p className="pb-2 text-base text-gray-800 border-b border-gray-300">
                 {reporte.municipality ?? "-"}
               </p>
             </div>
 
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-                <UsersThree size={16} weight="fill" /> Cuadrilla
+              <div className="flex items-center gap-2 text-base font-semibold text-gray-700">
+                <UsersThree size={17} weight="fill" /> Cuadrilla
               </div>
 
               {puedeAsignar ? (
@@ -532,7 +529,7 @@ function ReporteDetalle() {
                   Asignar cuadrilla
                 </button>
               ) : (
-                <p className="pb-2 text-sm text-gray-800 border-b border-gray-300">
+                <p className="pb-2 text-base text-gray-800 border-b border-gray-300">
                   {reporte.assignedSquad?.name ?? "Sin cuadrilla asignada"}
                 </p>
               )}
@@ -542,18 +539,18 @@ function ReporteDetalle() {
           <div className="flex flex-col gap-5">
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-                  <CalendarBlank size={16} weight="fill" /> Fecha
+                <div className="flex items-center gap-2 text-base font-semibold text-gray-700">
+                  <CalendarBlank size={17} weight="fill" /> Fecha
                 </div>
-                <p className="pb-2 text-sm text-gray-800 border-b border-gray-300">
+                <p className="pb-2 text-base text-gray-800 border-b border-gray-300">
                   {formatFecha(reporte.createdAt)}
                 </p>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-                  <Clock size={16} weight="fill" /> Hora
+                <div className="flex items-center gap-2 text-base font-semibold text-gray-700">
+                  <Clock size={17} weight="fill" /> Hora
                 </div>
-                <p className="pb-2 text-sm text-gray-800 border-b border-gray-300">
+                <p className="pb-2 text-base text-gray-800 border-b border-gray-300">
                   {formatHora(reporte.createdAt)}
                 </p>
               </div>
@@ -563,7 +560,7 @@ function ReporteDetalle() {
               <div className="flex items-center gap-2 text-base font-bold text-gray-700">
                 <MonitorPlay size={20} weight="fill" /> Descripción
               </div>
-              <p className="text-sm leading-relaxed text-gray-700">
+              <p className="text-base leading-relaxed text-gray-700">
                 {reporte.description ?? "Sin descripción"}
               </p>
             </div>
@@ -580,21 +577,17 @@ function ReporteDetalle() {
                 <p className="text-sm text-gray-500">Evidencias de cierre</p>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
-                {fotasCierreParaMostrar.slice(0, 3).map((foto, i) => (
+              <div className="flex gap-4 justify-center">
+                {fotasCierreParaMostrar.map((foto, i) => (
                   <div
                     key={i}
-                    className="overflow-hidden bg-gray-100 border border-gray-200 aspect-square rounded-xl"
+                    className="w-1/4 overflow-hidden bg-gray-100 border border-gray-200 aspect-square rounded-xl flex-shrink-0"
                   >
-                    {foto?.filePath ? (
-                      <img
-                        src={foto.filePath}
-                        alt={`Cierre ${i + 1}`}
-                        className="object-cover w-full h-full"
-                      />
-                    ) : (
-                      <CheckerPlaceholder />
-                    )}
+                    <img
+                      src={foto.filePath}
+                      alt={`Cierre ${i + 1}`}
+                      className="object-cover w-full h-full"
+                    />
                   </div>
                 ))}
               </div>

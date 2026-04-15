@@ -68,6 +68,306 @@ async function urlToBase64(url) {
     });
 }
 
+// ── CSV export ──────────────────────────────────────────────────────────────
+function exportarCSV({ summary, squads, reports, municipio, fechaInicio, fechaFin }) {
+    const fmtDate = (d) =>
+        new Date(d + "T00:00:00").toLocaleDateString("es-MX", {
+            day: "2-digit", month: "long", year: "numeric",
+        });
+
+    const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const row  = (cols) => cols.map(cell).join(",");
+
+    const totalReports  = summary?.totalReports  ?? summary?.total_reports  ?? 0;
+    const totalResolved = summary?.totalResolved  ?? summary?.total_resolved ?? 0;
+    const inProgress    = summary?.inProgress     ?? summary?.in_progress    ?? 0;
+    const rejected      = summary?.rejected       ?? 0;
+
+    const lines = [
+        row(["Municipio", municipio]),
+        row(["Período", `${fmtDate(fechaInicio)}  –  ${fmtDate(fechaFin)}`]),
+        row(["Generado el", new Date().toLocaleDateString("es-MX")]),
+        "",
+        row(["ESTADÍSTICAS"]),
+        row(["Total reportes", "Resueltos", "En proceso", "Rechazados"]),
+        row([totalReports, totalResolved, inProgress, rejected]),
+        "",
+        row(["CUADRILLAS"]),
+        row(["Cuadrilla", "Casos resueltos"]),
+        ...(squads.length > 0
+            ? squads.map((s) => row([s.squad ?? s.name ?? "-", s.resolvedCases ?? s.resolved_cases ?? 0]))
+            : [row(["No hay registros", ""])]),
+        "",
+        row(["REPORTES"]),
+        row(["#", "Título", "Estado", "Dirección", "Cuadrilla"]),
+        ...(reports.length > 0
+            ? reports.map((r, i) => row([i + 1, r.title ?? "-", STATUS_LABEL[r.status] ?? r.status ?? "-", r.address ?? "-", r.assignedSquad ?? r.assigned_squad ?? "Sin asignar"]))
+            : [row(["", "No hay registros", "", "", ""])]),
+    ];
+
+    const csv  = lines.join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href     = url;
+    a.download = `reporte-${municipio.replace(/\s+/g, "-")}-${fechaInicio}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+// ── XLSX export ─────────────────────────────────────────────────────────────
+async function exportarXLSX({ summary, squads, reports, municipio, fechaInicio, fechaFin }) {
+    const { default: ExcelJS } = await import("exceljs");
+
+    const fmtDate = (d) =>
+        new Date(d + "T00:00:00").toLocaleDateString("es-MX", {
+            day: "2-digit", month: "long", year: "numeric",
+        });
+
+    const totalReports  = summary?.totalReports  ?? summary?.total_reports  ?? 0;
+    const totalResolved = summary?.totalResolved  ?? summary?.total_resolved ?? 0;
+    const inProgress    = summary?.inProgress     ?? summary?.in_progress    ?? 0;
+    const rejected      = summary?.rejected       ?? 0;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "FixMyCity";
+    wb.created = new Date();
+
+    const PURPLE_ARGB = "FFA14DA0";
+    const DARK_ARGB   = "FF374151";
+    const WHITE_ARGB  = "FFFFFFFF";
+    const GRAY_BG     = "FFF9FAFB";
+    const GRAY_LINE   = "FFE5E7EB";
+    const GRAY_META   = "FFF3F4F6";
+
+    const fechaGen = new Date().toLocaleDateString("es-MX", {
+        day: "2-digit", month: "long", year: "numeric",
+    });
+
+    // ── helpers ───────────────────────────────────────────────────────────────
+    const hdrBanner = (ws, text, cols) => {
+        ws.mergeCells(`A1:${cols}1`);
+        const c = ws.getCell("A1");
+        c.value     = text;
+        c.font      = { bold: true, size: 14, color: { argb: WHITE_ARGB } };
+        c.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: PURPLE_ARGB } };
+        c.alignment = { horizontal: "center", vertical: "middle" };
+        ws.getRow(1).height = 36;
+    };
+
+    const addMeta = (ws, label, value, row, lastCol) => {
+        ws.mergeCells(`A${row}:B${row}`);
+        ws.mergeCells(`C${row}:${lastCol}${row}`);
+        const lc = ws.getCell(`A${row}`);
+        lc.value     = label;
+        lc.font      = { bold: true, size: 9, color: { argb: "FF6B7280" } };
+        lc.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY_META } };
+        lc.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+        const vc = ws.getCell(`C${row}`);
+        vc.value     = value;
+        vc.font      = { size: 9, color: { argb: "FF111827" } };
+        vc.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: WHITE_ARGB } };
+        vc.alignment = { horizontal: "left", vertical: "middle" };
+        ws.getRow(row).height = 18;
+    };
+
+    const tableHeader = (ws, row, cols, heights = 24) => {
+        cols.forEach(({ cell, label }) => {
+            const c = ws.getCell(`${cell}${row}`);
+            c.value     = label;
+            c.font      = { bold: true, size: 10, color: { argb: WHITE_ARGB } };
+            c.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: DARK_ARGB } };
+            c.alignment = { horizontal: "center", vertical: "middle" };
+            c.border    = { bottom: { style: "medium", color: { argb: PURPLE_ARGB } } };
+        });
+        ws.getRow(row).height = heights;
+    };
+
+    const dataCell = (ws, row, col, value, opts = {}) => {
+        const c = ws.getCell(`${col}${row}`);
+        c.value     = value;
+        c.font      = { size: opts.size ?? 10, bold: opts.bold ?? false, color: { argb: opts.color ?? "FF111827" }, italic: opts.italic ?? false };
+        c.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: opts.bg ?? WHITE_ARGB } };
+        c.alignment = { horizontal: opts.align ?? "left", vertical: "middle", indent: opts.indent ?? 0, wrapText: opts.wrap ?? false };
+        c.border    = { bottom: { style: "hair", color: { argb: GRAY_LINE } } };
+        if (opts.numFmt) c.numFmt = opts.numFmt;
+    };
+
+    const footer = (ws, row, lastCol, text) => {
+        ws.mergeCells(`A${row}:${lastCol}${row}`);
+        const c = ws.getCell(`A${row}`);
+        c.value     = text;
+        c.font      = { italic: true, size: 8, color: { argb: "FF9CA3AF" } };
+        c.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY_META } };
+        c.alignment = { horizontal: "center", vertical: "middle" };
+        ws.getRow(row).height = 16;
+    };
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // Hoja 1 — Estadísticas
+    // ══════════════════════════════════════════════════════════════════════════
+    const ws1 = wb.addWorksheet("Estadísticas", { views: [{ state: "frozen", ySplit: 1 }] });
+    ws1.columns = [{ width: 5 }, { width: 22 }, { width: 18 }, { width: 15 }, { width: 15 }];
+
+    hdrBanner(ws1, "FixMyCity — Reporte General", "E");
+
+    addMeta(ws1, "Municipio",    municipio,                                    2, "E");
+    addMeta(ws1, "Período",      `${fmtDate(fechaInicio)} – ${fmtDate(fechaFin)}`, 3, "E");
+    addMeta(ws1, "Generado el",  fechaGen,                                     4, "E");
+
+    // separador
+    ws1.mergeCells("A5:E5"); ws1.getRow(5).height = 8;
+    ws1.getCell("A5").fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY_META } };
+
+    // KPIs
+    const kpis = [
+        { label: "Total reportes",  value: totalReports,  argb: "FFA14DA0" },
+        { label: "Resueltos",       value: totalResolved,  argb: "FF22C55E" },
+        { label: "En proceso",      value: inProgress,     argb: "FFF97316" },
+        { label: "Rechazados",      value: rejected,       argb: "FFEF4444" },
+    ];
+    // fila de valor (grande)
+    kpis.forEach(({ value, argb }, i) => {
+        const cols = ["B", "C", "D", "E"];
+        const c = ws1.getCell(`${cols[i]}6`);
+        c.value     = value;
+        c.font      = { bold: true, size: 18, color: { argb: WHITE_ARGB } };
+        c.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: argb } };
+        c.alignment = { horizontal: "center", vertical: "middle" };
+    });
+    ws1.getRow(6).height = 34;
+    // fila de etiqueta
+    kpis.forEach(({ label, argb }, i) => {
+        const cols = ["B", "C", "D", "E"];
+        const c = ws1.getCell(`${cols[i]}7`);
+        c.value     = label;
+        c.font      = { bold: true, size: 8, color: { argb: WHITE_ARGB } };
+        c.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: argb } };
+        c.alignment = { horizontal: "center", vertical: "middle" };
+    });
+    ws1.getRow(7).height = 18;
+
+    footer(ws1, 9, "E", "Generado por FixMyCity");
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // Hoja 2 — Cuadrillas
+    // ══════════════════════════════════════════════════════════════════════════
+    const ws2 = wb.addWorksheet("Cuadrillas", { views: [{ state: "frozen", ySplit: 1 }] });
+    ws2.columns = [{ width: 5 }, { width: 36 }, { width: 18 }];
+
+    hdrBanner(ws2, "Desempeño de Cuadrillas", "C");
+    addMeta(ws2, "Municipio",   municipio,                                        2, "C");
+    addMeta(ws2, "Período",     `${fmtDate(fechaInicio)} – ${fmtDate(fechaFin)}`, 3, "C");
+    addMeta(ws2, "Generado el", fechaGen,                                         4, "C");
+
+    ws2.mergeCells("A5:C5"); ws2.getRow(5).height = 8;
+    ws2.getCell("A5").fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY_META } };
+
+    tableHeader(ws2, 6, [
+        { cell: "A", label: "#"              },
+        { cell: "B", label: "Cuadrilla"      },
+        { cell: "C", label: "Casos resueltos" },
+    ]);
+
+    const squadsOrdered = [...squads].sort(
+        (a, b) => (b.resolvedCases ?? b.resolved_cases ?? 0) - (a.resolvedCases ?? a.resolved_cases ?? 0),
+    );
+
+    if (squadsOrdered.length === 0) {
+        ws2.mergeCells("A7:C7");
+        const c = ws2.getCell("A7");
+        c.value     = "No hay registros";
+        c.font      = { italic: true, size: 10, color: { argb: "FF9CA3AF" } };
+        c.alignment = { horizontal: "center", vertical: "middle" };
+        ws2.getRow(7).height = 22;
+    } else {
+        squadsOrdered.forEach((s, idx) => {
+            const r   = 7 + idx;
+            const bg  = idx % 2 === 0 ? WHITE_ARGB : GRAY_BG;
+            const res = s.resolvedCases ?? s.resolved_cases ?? 0;
+            dataCell(ws2, r, "A", idx + 1,                   { align: "center", color: "FF9CA3AF", bg });
+            dataCell(ws2, r, "B", s.squad ?? s.name ?? "-",  { indent: 1, bold: true, bg });
+            dataCell(ws2, r, "C", res,                       { align: "center", bold: true,
+                color: res > 0 ? "FF22C55E" : "FF9CA3AF", size: 11, bg });
+            ws2.getRow(r).height = 22;
+        });
+        footer(ws2, 7 + squadsOrdered.length + 1, "C", "Generado por FixMyCity");
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // Hoja 3 — Reportes
+    // ══════════════════════════════════════════════════════════════════════════
+    const STATUS_COLOR = {
+        REGISTERED:   "FF60A5FA",
+        PENDING_VOTE: "FFA78BFA",
+        ACCEPTED:     "FFEAB308",
+        ON_THE_WAY:   "FF38BDF8",
+        IN_PROGRESS:  "FFF97316",
+        CLOSED:       "FF22C55E",
+        REJECTED:     "FFEF4444",
+    };
+
+    const ws3 = wb.addWorksheet("Reportes", { views: [{ state: "frozen", ySplit: 1 }] });
+    ws3.columns = [
+        { width: 5  },   // A  #
+        { width: 34 },   // B  Título
+        { width: 16 },   // C  Estado
+        { width: 30 },   // D  Dirección
+        { width: 22 },   // E  Cuadrilla
+    ];
+
+    hdrBanner(ws3, "Listado de Reportes", "E");
+    addMeta(ws3, "Municipio",   municipio,                                        2, "E");
+    addMeta(ws3, "Período",     `${fmtDate(fechaInicio)} – ${fmtDate(fechaFin)}`, 3, "E");
+    addMeta(ws3, "Generado el", fechaGen,                                         4, "E");
+
+    ws3.mergeCells("A5:E5"); ws3.getRow(5).height = 8;
+    ws3.getCell("A5").fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY_META } };
+
+    tableHeader(ws3, 6, [
+        { cell: "A", label: "#"         },
+        { cell: "B", label: "Título"    },
+        { cell: "C", label: "Estado"    },
+        { cell: "D", label: "Dirección" },
+        { cell: "E", label: "Cuadrilla" },
+    ]);
+
+    if (reports.length === 0) {
+        ws3.mergeCells("A7:E7");
+        const c = ws3.getCell("A7");
+        c.value     = "No hay registros para el período y filtros seleccionados";
+        c.font      = { italic: true, size: 10, color: { argb: "FF9CA3AF" } };
+        c.alignment = { horizontal: "center", vertical: "middle" };
+        ws3.getRow(7).height = 22;
+    } else {
+        reports.forEach((rep, idx) => {
+            const r      = 7 + idx;
+            const bg     = idx % 2 === 0 ? WHITE_ARGB : GRAY_BG;
+            const sColor = STATUS_COLOR[rep.status] ?? "FF6B7280";
+            dataCell(ws3, r, "A", idx + 1,                                          { align: "center", color: "FF9CA3AF", bg });
+            dataCell(ws3, r, "B", rep.title ?? "-",                                  { indent: 1, wrap: true, bg });
+            dataCell(ws3, r, "C", STATUS_LABEL[rep.status] ?? rep.status ?? "-",    { align: "center", bold: true, color: sColor, bg });
+            dataCell(ws3, r, "D", rep.address ?? "-",                                { indent: 1, color: "FF374151", bg, size: 9 });
+            dataCell(ws3, r, "E", rep.assignedSquad ?? rep.assigned_squad ?? "Sin asignar", { indent: 1, color: "FF6B7280", bg, size: 9 });
+            ws3.getRow(r).height = 22;
+        });
+        footer(ws3, 7 + reports.length + 1, "E", "Generado por FixMyCity");
+    }
+
+    // ── Descargar ──────────────────────────────────────────────────────────────
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob   = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement("a");
+    a.href    = url;
+    a.download = `reporte-${municipio.replace(/\s+/g, "-")}-${fechaInicio}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+// ── PDF export ───────────────────────────────────────────────────────────────
 async function generarReporteGeneral({ summary, squadStats, reports, municipality, startDate, endDate }) {
     const [{ jsPDF }, { default: autoTable }] = await Promise.all([
         import("jspdf"),
@@ -201,13 +501,18 @@ async function generarReporteGeneral({ summary, squadStats, reports, municipalit
 
     const reportListOrdenado = ordenarPorCreacionDesc(reportList);
 
-    if (reportListOrdenado.length > 0) {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(12);
-        doc.setTextColor(...GRAY_900);
-        doc.text("Listado de reportes", 30, y);
-        y += 8;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(...GRAY_900);
+    doc.text("Listado de reportes", 30, y);
+    y += 8;
 
+    if (reportListOrdenado.length === 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.setTextColor(...GRAY_600);
+        doc.text("No hay registros para el período y filtros seleccionados.", 30, y + 12);
+    } else {
         autoTable(doc, {
             startY: y,
             margin: { left: 30, right: 30 },
@@ -257,21 +562,52 @@ async function generarReporteGeneral({ summary, squadStats, reports, municipalit
 
 // ── Modal ───────────────────────────────────────────────────────────────────
 function ModalGenerarReporte({ onClose, municipioInicial }) {
-    const [municipio,   setMunicipio]   = useState(municipioInicial ?? "");
-    const [fechaInicio, setFechaInicio] = useState("");
-    const [fechaFin,    setFechaFin]    = useState("");
-    const [generando,   setGenerando]   = useState(false);
-    const [error,       setError]       = useState("");
+    const [municipio,      setMunicipio]      = useState(municipioInicial ?? "");
+    const [fechaInicio,    setFechaInicio]    = useState("");
+    const [fechaFin,       setFechaFin]       = useState("");
+    const [estado,         setEstado]         = useState("");
+    const [formato,        setFormato]        = useState("PDF");
+    const [generando,      setGenerando]      = useState(false);
+    const [error,          setError]          = useState("");
+    const [preview,        setPreview]        = useState(null);
+    const [loadingPreview, setLoadingPreview] = useState(false);
 
     const _hoy = new Date();
-    const hoy = `${_hoy.getFullYear()}-${String(_hoy.getMonth() + 1).padStart(2, "0")}-${String(_hoy.getDate()).padStart(2, "0")}`;
+    const hoy  = `${_hoy.getFullYear()}-${String(_hoy.getMonth() + 1).padStart(2, "0")}-${String(_hoy.getDate()).padStart(2, "0")}`;
+
+    // 7.3 — Carga automática de estadísticas al llenar los 3 campos obligatorios
+    useEffect(() => {
+        if (!municipio || !fechaInicio || !fechaFin) { setPreview(null); return; }
+        if (fechaInicio > fechaFin || fechaFin > hoy) { setPreview(null); return; }
+
+        let cancelado = false;
+        setLoadingPreview(true);
+        setPreview(null);
+
+        Promise.all([
+            exportablesApi.getSummaryStats(municipio, fechaInicio, fechaFin),
+            exportablesApi.getSquadStats(municipio, fechaInicio, fechaFin),
+        ]).then(([summaryRes, squadsRes]) => {
+            if (cancelado) return;
+            const squads = Array.isArray(squadsRes?.data)
+                ? squadsRes.data
+                : (squadsRes?.data?.content ?? (Array.isArray(squadsRes) ? squadsRes : []));
+            setPreview({ summary: summaryRes?.data ?? summaryRes, squads });
+        }).catch(() => {
+            if (!cancelado) setPreview(null);
+        }).finally(() => {
+            if (!cancelado) setLoadingPreview(false);
+        });
+
+        return () => { cancelado = true; };
+    }, [municipio, fechaInicio, fechaFin]);
 
     const handleGenerar = async () => {
-        if (!municipio)   { setError("Selecciona un municipio");       return; }
-        if (!fechaInicio) { setError("Selecciona una fecha de inicio"); return; }
-        if (!fechaFin)    { setError("Selecciona una fecha de fin");    return; }
+        if (!municipio)   { setError("Selecciona un municipio");                              return; }
+        if (!fechaInicio) { setError("Selecciona una fecha de inicio");                       return; }
+        if (!fechaFin)    { setError("Selecciona una fecha de fin");                          return; }
         if (fechaInicio > fechaFin) { setError("La fecha de inicio no puede ser mayor a la fecha de fin"); return; }
-        if (fechaFin > hoy)         { setError("La fecha de fin no puede ser mayor a hoy"); return; }
+        if (fechaFin > hoy)         { setError("La fecha de fin no puede ser mayor a hoy");   return; }
 
         setError("");
         setGenerando(true);
@@ -282,51 +618,66 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
                 exportablesApi.getReports(municipio, fechaInicio, fechaFin),
             ]);
 
-            await generarReporteGeneral({
-                summary:    summaryRes?.data ?? summaryRes,
-                squadStats: squadsRes?.data  ?? squadsRes,
-                reports:    reportsRes?.data ?? reportsRes,
-                municipality: municipio,
-                startDate: fechaInicio,
-                endDate:   fechaFin,
-            });
+            const summary    = summaryRes?.data ?? summaryRes;
+            const squads     = Array.isArray(squadsRes?.data)
+                ? squadsRes.data
+                : (squadsRes?.data?.content ?? (Array.isArray(squadsRes) ? squadsRes : []));
+            const allReports = Array.isArray(reportsRes?.data)
+                ? reportsRes.data
+                : (reportsRes?.data?.content ?? (Array.isArray(reportsRes) ? reportsRes : []));
+            const filtrados  = estado ? allReports.filter((r) => r.status === estado) : allReports;
+            const reports    = ordenarPorCreacionDesc(filtrados);
+
+            if (formato === "PDF") {
+                await generarReporteGeneral({ summary, squadStats: squads, reports, municipality: municipio, startDate: fechaInicio, endDate: fechaFin });
+            } else if (formato === "CSV") {
+                exportarCSV({ summary, squads, reports, municipio, fechaInicio, fechaFin });
+            } else {
+                await exportarXLSX({ summary, squads, reports, municipio, fechaInicio, fechaFin });
+            }
 
             onClose();
         } catch (e) {
-            setError(formatApiError(e, { action: "generar el reporte PDF" }));
+            setError(formatApiError(e, { action: "generar el reporte" }));
         } finally {
             setGenerando(false);
         }
     };
 
+    const previewTotalReports  = preview?.summary?.totalReports  ?? preview?.summary?.total_reports  ?? 0;
+    const previewTotalResolved = preview?.summary?.totalResolved  ?? preview?.summary?.total_resolved ?? 0;
+    const previewInProgress    = preview?.summary?.inProgress     ?? preview?.summary?.in_progress    ?? 0;
+    const previewRejected      = preview?.summary?.rejected       ?? 0;
+
+    const labelFormato = { PDF: "Descargar PDF", CSV: "Descargar CSV", XLSX: "Descargar XLSX" };
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
             <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-            <div className="relative flex flex-col w-full max-w-md gap-5 px-8 py-7 mx-4 bg-white shadow-2xl rounded-3xl">
-                <button
-                    onClick={onClose}
-                    className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600"
-                >
+            <div className="relative flex flex-col w-full max-w-md gap-5 px-8 py-7 mx-4 bg-white shadow-2xl rounded-3xl max-h-[90vh] overflow-y-auto">
+                <button onClick={onClose} className="absolute text-gray-400 transition-colors top-4 right-4 hover:text-gray-600">
                     <X size={20} weight="bold" />
                 </button>
 
+                {/* Encabezado */}
                 <div className="flex items-center gap-3">
                     <div className="flex items-center justify-center w-10 h-10 bg-purple-100 rounded-full">
                         <FilePdf size={22} weight="fill" className="text-purple-600" />
                     </div>
                     <div>
-                        <h2 className="text-lg font-bold text-gray-900">Generar reporte PDF</h2>
-                        <p className="text-xs text-gray-500">Estadísticas + cuadrillas + listado de reportes</p>
+                        <h2 className="text-lg font-bold text-gray-900">Generar reporte</h2>
+                        <p className="text-xs text-gray-500">Estadísticas · cuadrillas · listado de reportes</p>
                     </div>
                 </div>
 
                 <div className="flex flex-col gap-4">
+                    {/* Municipio */}
                     <div className="flex flex-col gap-1">
-                        <label className="text-sm font-semibold text-gray-700">Municipio</label>
+                        <label className="text-sm font-semibold text-gray-700">Municipio <span className="text-red-400">*</span></label>
                         <select
                             value={municipio}
                             onChange={(e) => setMunicipio(e.target.value)}
-                            className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white appearance-none cursor-pointer"
+                            className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white cursor-pointer"
                         >
                             <option value="">Selecciona un municipio</option>
                             {MUNICIPIOS_MORELOS.map((m) => (
@@ -335,48 +686,114 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
                         </select>
                     </div>
 
+                    {/* Fechas */}
                     <div className="grid grid-cols-2 gap-3">
                         <div className="flex flex-col gap-1">
-                            <label className="text-sm font-semibold text-gray-700">Fecha inicio</label>
-                            <input
-                                type="date"
-                                value={fechaInicio}
-                                max={hoy}
-                                onChange={(e) => setFechaInicio(e.target.value)}
-                                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400"
-                            />
+                            <label className="text-sm font-semibold text-gray-700">Fecha inicio <span className="text-red-400">*</span></label>
+                            <input type="date" value={fechaInicio} max={hoy} onChange={(e) => setFechaInicio(e.target.value)}
+                                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400" />
                         </div>
                         <div className="flex flex-col gap-1">
-                            <label className="text-sm font-semibold text-gray-700">Fecha fin</label>
-                            <input
-                                type="date"
-                                value={fechaFin}
-                                max={hoy}
-                                onChange={(e) => setFechaFin(e.target.value)}
-                                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400"
-                            />
+                            <label className="text-sm font-semibold text-gray-700">Fecha fin <span className="text-red-400">*</span></label>
+                            <input type="date" value={fechaFin} max={hoy} onChange={(e) => setFechaFin(e.target.value)}
+                                className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400" />
                         </div>
                     </div>
 
-                    {error && (
-                        <p className="text-xs font-medium text-red-500">{error}</p>
+                    {/* 7.3 — Vista previa de estadísticas */}
+                    {(loadingPreview || preview) && (
+                        <div className="flex flex-col gap-3 p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Estadísticas del período</p>
+                            {loadingPreview ? (
+                                <div className="grid grid-cols-4 gap-2 animate-pulse">
+                                    {[...Array(4)].map((_, i) => (
+                                        <div key={i} className="h-14 bg-gray-200 rounded-lg" />
+                                    ))}
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {[
+                                            { label: "Total",      value: previewTotalReports,  cls: "bg-purple-100 text-purple-700" },
+                                            { label: "Resueltos",  value: previewTotalResolved, cls: "bg-green-100 text-green-700"   },
+                                            { label: "En proceso", value: previewInProgress,    cls: "bg-orange-100 text-orange-700" },
+                                            { label: "Rechazados", value: previewRejected,      cls: "bg-red-100 text-red-700"       },
+                                        ].map(({ label, value, cls }) => (
+                                            <div key={label} className={`${cls} rounded-lg p-2 text-center`}>
+                                                <p className="text-xl font-bold leading-tight">{value}</p>
+                                                <p className="text-xs mt-0.5">{label}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {previewTotalReports === 0 && (
+                                        <p className="text-xs text-center text-gray-400">No hay datos disponibles para el período seleccionado</p>
+                                    )}
+                                    {preview.squads.length > 0 && (
+                                        <div className="flex flex-col gap-1">
+                                            <p className="text-xs font-semibold text-gray-500">Cuadrillas por casos resueltos</p>
+                                            <div className="flex flex-col gap-0.5 max-h-28 overflow-y-auto pr-1">
+                                                {preview.squads.map((s, i) => (
+                                                    <div key={i} className="flex justify-between text-xs text-gray-700 py-0.5 border-b border-gray-100 last:border-0">
+                                                        <span>{i + 1}. {s.squad ?? s.name ?? "-"}</span>
+                                                        <span className="font-semibold">{s.resolvedCases ?? s.resolved_cases ?? 0} resueltos</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
                     )}
+
+                    {/* Estado (opcional) — 7.2 */}
+                    <div className="flex flex-col gap-1">
+                        <label className="text-sm font-semibold text-gray-700">
+                            Estado de denuncia <span className="text-gray-400 font-normal">(opcional)</span>
+                        </label>
+                        <select
+                            value={estado}
+                            onChange={(e) => setEstado(e.target.value)}
+                            className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white cursor-pointer"
+                        >
+                            <option value="">Todos los estados</option>
+                            {Object.entries(STATUS_LABEL).map(([key, label]) => (
+                                <option key={key} value={key}>{label}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* Formato — 7.1 */}
+                    <div className="flex flex-col gap-1">
+                        <label className="text-sm font-semibold text-gray-700">Formato <span className="text-red-400">*</span></label>
+                        <div className="flex gap-2">
+                            {["PDF", "XLSX", "CSV"].map((f) => (
+                                <button
+                                    key={f}
+                                    type="button"
+                                    onClick={() => setFormato(f)}
+                                    className={`flex-1 py-2.5 text-sm font-semibold rounded-xl border-2 transition-colors
+                                        ${formato === f
+                                            ? "border-purple-500 bg-purple-50 text-purple-700"
+                                            : "border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700"}`}
+                                >
+                                    {f}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {error && <p className="text-xs font-medium text-red-500">{error}</p>}
                 </div>
 
                 <div className="flex gap-3">
-                    <button
-                        onClick={onClose}
-                        disabled={generando}
-                        className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50"
-                    >
+                    <button onClick={onClose} disabled={generando}
+                        className="flex-1 py-3 text-sm font-semibold text-gray-600 border-2 border-gray-200 rounded-2xl hover:bg-gray-50 disabled:opacity-50">
                         Cancelar
                     </button>
-                    <button
-                        onClick={handleGenerar}
-                        disabled={generando}
-                        className="flex-1 py-3 text-sm font-semibold text-white bg-purple-600 rounded-2xl hover:bg-purple-700 disabled:opacity-60 transition-colors"
-                    >
-                        {generando ? "Generando..." : "Generar PDF"}
+                    <button onClick={handleGenerar} disabled={generando}
+                        className="flex-1 py-3 text-sm font-semibold text-white bg-purple-600 rounded-2xl hover:bg-purple-700 disabled:opacity-60 transition-colors">
+                        {generando ? "Generando..." : labelFormato[formato]}
                     </button>
                 </div>
             </div>
@@ -530,7 +947,7 @@ function Reportes() {
                                 </button>
 
                                 {mostrarFiltro && (
-                                    <div className="absolute right-0 z-10 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg w-44 rounded-xl">
+                                    <div className="absolute right-0 z-20 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg w-44 rounded-xl">
                                         {FILTRO_OPCIONES.map(({ valor, label }) => (
                                             <button
                                                 key={valor}

@@ -22,6 +22,7 @@ const UsuarioDetalle = lazy(() => import("./pages/UsuarioDetalle"));
 const RegistrarAdmin = lazy(() => import("./pages/RegistrarAdmin"));
 const RegistrarCuadrilla = lazy(() => import("./pages/RegistrarCuadrilla"));
 const Unauthorized = lazy(() => import("./pages/Unauthorized"));
+const Perfil = lazy(() => import("./pages/Perfil"));
 
 function RouteFallback() {
   return (
@@ -206,6 +207,18 @@ function App() {
                   requiredModule={MODULES.USUARIOS}
                 >
                   <RegistrarAdmin />
+                </PrivateRoute>
+              }
+            />
+
+            {/* Perfil — disponible para todos los roles autenticados */}
+            <Route
+              path="/perfil"
+              element={
+                <PrivateRoute
+                  requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
+                >
+                  <Perfil />
                 </PrivateRoute>
               }
             />

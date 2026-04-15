@@ -11,14 +11,13 @@ const PAGE_SIZE = 20;
 
 function Dashboard() {
   const { user } = useAuth();
-  const [reports, setReports]         = useState([]);
-  const [squads, setSquads]           = useState([]);
-  const [loading, setLoading]         = useState(true);
-  const [page, setPage]               = useState(0);          // 0-based (API)
+  const [reports, setReports]           = useState([]);
+  const [squads, setSquads]             = useState([]);
+  const [loading, setLoading]           = useState(true);
+  const [page, setPage]                 = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(1);
 
-  // null = sin restricción (SUPER_ADMIN), array = módulos permitidos
-  const modulos = user?.modules;
+  const modulos       = user?.modules;
   const verTodo       = !modulos;
   const verReportes   = verTodo || modulos.includes("Reportes");
   const verCuadrillas = verTodo || modulos.includes("Cuadrillas");
@@ -49,14 +48,14 @@ function Dashboard() {
   if (verCuadrillas && verReportes) {
     return (
       <MainContainer>
-        <div className="grid h-full grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="flex flex-col h-full gap-6">
+        <div className="grid h-full overflow-hidden grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="flex flex-col h-full overflow-hidden gap-6">
             <TopCuadrillas squads={squads} loading={loading} />
-            <div className="flex-1">
+            <div className="flex-1 min-h-0">
               <EstadoReportes reports={reports} loading={loading} />
             </div>
           </div>
-          <div className="h-full">
+          <div className="h-full min-h-0">
             <TablaReportes
               reports={reports}
               loading={loading}
@@ -105,7 +104,6 @@ function Dashboard() {
     );
   }
 
-  // Sin módulos relevantes
   return (
     <MainContainer>
       <div className="flex items-center justify-center h-full">

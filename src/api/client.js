@@ -137,7 +137,15 @@ async function request(path, options = {}) {
         message: json?.message || 'Token expirado',
       })
     }
-    const error = new Error(json?.message || `Error ${response.status} en la solicitud`)
+    const STATUS_MESSAGES = {
+      400: "Los datos enviados no son válidos.",
+      401: "No autorizado. Verifica tus credenciales.",
+      403: "No tienes permisos para realizar esta acción.",
+      404: "No se encontró la información solicitada.",
+      409: "Conflicto con el estado actual del recurso.",
+      500: "Error interno del servidor. Intenta de nuevo.",
+    }
+    const error = new Error(json?.message || STATUS_MESSAGES[response.status] || `Error ${response.status} en la solicitud`)
     error.code = json?.errorCode || json?.code || `HTTP_${response.status}`
     error.status = response.status
     throw error

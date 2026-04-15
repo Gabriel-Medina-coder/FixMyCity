@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Navigate } from "react-router-dom";
 import { Envelope, ArrowRight, LockKeyOpen } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
 import { authApi } from "../api/auth";
@@ -13,6 +13,12 @@ function ForgotPassword() {
   const navigate = useNavigate();
   const { success, error: showError } = useToast();
 
+  // Si el flujo ya inició, redirige a la página correcta
+  const activeToken = sessionStorage.getItem("fmc_reset_token");
+  const activeEmail = sessionStorage.getItem("fmc_reset_email");
+  if (activeToken) return <Navigate to="/reset-password" replace />;
+  if (activeEmail) return <Navigate to="/verify-code" replace />;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -20,7 +26,7 @@ function ForgotPassword() {
     try {
       await authApi.forgotPassword(email);
       success("Revisa tu correo para continuar", { duration: 3000 });
-      navigate("/verify-code", { state: { email } });
+      navigate("/verify-code", { state: { email }, replace: true });
     } catch (e) {
       const msg = formatApiError(e, { action: "enviar el correo de recuperacion" });
       setError(msg);
@@ -85,7 +91,7 @@ function ForgotPassword() {
         <p className="text-sm text-gray-500">
           ¿Ya la recordaste?{" "}
           <button
-            onClick={() => navigate("/login")}
+            onClick={() => navigate("/login", { replace: true })}
             className="font-semibold text-[#A14DA0] transition-colors hover:text-[#A14DA0]"
           >
             Volver al Login

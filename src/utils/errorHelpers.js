@@ -38,7 +38,7 @@ export function formatApiError(error, options = {}) {
   }
 
   if (status === 403) {
-    return "No tienes permisos para realizar esta accion.";
+    return backendMessage || "No tienes permisos para realizar esta accion.";
   }
 
   if (status === 404) {

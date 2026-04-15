@@ -5,6 +5,7 @@ import {
   UsersThree,
   EnvelopeSimpleOpen,
   SignOut,
+  UserCircle,
 } from "@phosphor-icons/react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -48,6 +49,12 @@ const NAV_ITEM_DEFINITIONS = [
     label: "Usuarios",
     path: "/usuarios",
     module: MODULES.USUARIOS,
+  },
+  {
+    icon: UserCircle,
+    label: "Mi perfil",
+    path: "/perfil",
+    module: null,
   },
 ];
 
@@ -98,7 +105,7 @@ function Sidebar({ sidebarActions, extraActions }) {
                   key={path}
                   to={path}
                   className={({ isActive }) =>
-                    `flex items-center gap-4 px-3 py-3 rounded-xl font-medium text-sm transition-colors
+                    `flex items-center gap-4 px-3 py-3 rounded-xl font-medium text-base transition-colors
                     ${
                       isActive
                         ? "bg-purple-100 text-purple-600"
@@ -134,7 +141,7 @@ function Sidebar({ sidebarActions, extraActions }) {
             type="button"
             aria-haspopup="dialog"
             aria-label="Abrir confirmación para cerrar sesión"
-            className="flex items-center w-full gap-3 px-3 py-3 text-sm font-semibold text-red-500 transition-colors rounded-xl hover:bg-red-50"
+            className="flex items-center w-full gap-3 px-3 py-3 text-base font-semibold text-red-500 transition-colors rounded-xl hover:bg-red-50"
           >
             <SignOut size={22} weight="fill" className="flex-shrink-0" />
             Salir

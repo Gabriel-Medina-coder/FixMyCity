@@ -94,25 +94,26 @@ function EditarCuadrilla() {
 
   const cargarDatos = useCallback(() => {
     setCuadrillaLlena(false);
-    return Promise.all([
-      cuadrillasApi.getAll(),
-      cuadrillasApi.getAvailableVolunteers(id).catch((e) => ({ error: e })),
-    ]).then(([squadsRes, volsRes]) => {
-      const list = Array.isArray(squadsRes?.data) ? squadsRes.data : (squadsRes?.data?.content ?? []);
-      const found = list.find((c) => String(c.id) === String(id));
-      if (!found) setError("Cuadrilla no encontrada");
-      else setCuadrilla(found);
+    return cuadrillasApi.getAll()
+      .then((squadsRes) => {
+        const list = Array.isArray(squadsRes?.data) ? squadsRes.data : (squadsRes?.data?.content ?? []);
+        const found = list.find((c) => String(c.id) === String(id));
+        if (!found) { setError("Cuadrilla no encontrada"); return; }
+        setCuadrilla(found);
 
-      if (volsRes?.error?.code === "SQUAD_FULL") {
-        setVoluntarios([]);
-        setCuadrillaLlena(true);
-        return;
-      }
-
-      const volData = volsRes?.data;
-      const vols = Array.isArray(volData) ? volData : (volData?.content ?? []);
-      setVoluntarios(vols);
-    });
+        return cuadrillasApi.getAvailableVolunteersByMunicipality(found.municipality)
+          .catch((e) => ({ error: e }))
+          .then((volsRes) => {
+            if (volsRes?.error?.code === "SQUAD_FULL") {
+              setVoluntarios([]);
+              setCuadrillaLlena(true);
+              return;
+            }
+            const volData = volsRes?.data;
+            const vols = Array.isArray(volData) ? volData : (volData?.content ?? []);
+            setVoluntarios(vols);
+          });
+      });
   }, [id]);
 
   useEffect(() => {

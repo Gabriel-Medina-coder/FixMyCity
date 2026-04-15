@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { EnvelopeSimple, CheckCircle, ArrowRight } from "@phosphor-icons/react";
 import AuthLayout from "../Components/AuthLayout";
 import { authApi } from "../api/auth";
@@ -20,7 +20,13 @@ function VerifyCode() {
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error: showError, info } = useToast();
-  const email = location.state?.email || "";
+  const email = location.state?.email || sessionStorage.getItem("fmc_reset_email") || "";
+  if (!email) return <Navigate to="/forgot-password" replace />;
+
+  const activeToken = sessionStorage.getItem("fmc_reset_token");
+  if (activeToken) return <Navigate to="/reset-password" replace />;
+
+  sessionStorage.setItem("fmc_reset_email", email);
 
   const handleChange = (value, index) => {
     if (!/^\d?$/.test(value)) return;
@@ -49,12 +55,21 @@ function VerifyCode() {
     try {
       const res = await authApi.verifyResetCode(email, codigoCompleto);
       const { resetToken } = res?.data ?? {};
+      sessionStorage.setItem("fmc_reset_token", resetToken);
       success("Código validado correctamente", { duration: 2000 });
-      navigate("/reset-password", { state: { resetToken } });
+      navigate("/reset-password", { state: { resetToken }, replace: true });
     } catch (e) {
       const msg = e.message || "Código inválido";
       setError(msg);
-      showError(msg);
+      if (e.code === "IDENTITY_VERIFICATION_FAILED") {
+        showError(msg, { duration: 3000 });
+        setTimeout(() => {
+          sessionStorage.removeItem("fmc_reset_email");
+          navigate("/login", { replace: true });
+        }, 3000);
+      } else {
+        showError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -112,19 +127,6 @@ function VerifyCode() {
           </div>
 
           {error && <p className="text-xs text-red-500">{error}</p>}
-
-          <p className="text-sm text-gray-500">
-            ¿No recibiste el código?{" "}
-            <button
-              type="button"
-              onClick={handleReenviar}
-              disabled={reenviad}
-              className="font-semibold text-purple-600 transition-colors hover:text-purple-800 disabled:opacity-60"
-            >
-              {reenviad ? "¡Código reenviado!" : "Reenviar código"}
-            </button>
-          </p>
-
           <button
             type="submit"
             disabled={loading || codigo.join("").length < 4}
@@ -144,7 +146,7 @@ function VerifyCode() {
         <p className="text-sm text-gray-500">
           ¿Ya la recordaste?{" "}
           <button
-            onClick={() => navigate("/login")}
+            onClick={() => { sessionStorage.removeItem("fmc_reset_email"); navigate("/login", { replace: true }); }}
             className="font-semibold text-purple-600 transition-colors hover:text-purple-800"
           >
             Volver al Login

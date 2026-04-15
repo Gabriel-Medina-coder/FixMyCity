@@ -5,15 +5,19 @@ import { UsersThree, Eye, FunnelSimple, Plus, UserMinus, Warning, X, UserCheck }
 import { useNavigate } from "react-router-dom";
 import { usuariosApi } from "../api/usuarios";
 import { useToast } from "../hooks/useToast";
+import { useAuth } from "../context/useAuth";
 
-const POR_PAGINA_API = 20;
+const POR_PAGINA = 20;
 
-const ROLE_LABEL = { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", CITIZEN: "Ciudadano" };
+const ROLE_LABEL = { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", CITIZEN: "Ciudadano", VOLUNTEER: "Voluntario" };
 const ROLE_BADGE = {
     SUPER_ADMIN: "bg-purple-700 text-white",
     ADMIN:       "bg-purple-100 text-purple-700",
     CITIZEN:     "bg-gray-100 text-gray-600",
+    VOLUNTEER:   "bg-blue-100 text-blue-700",
 };
+
+const getRoleKey = (u) => (u.role === "CITIZEN" && u.isVolunteer) ? "VOLUNTEER" : u.role;
 const STATUS_LABEL  = { ACTIVE: "Activo", INACTIVE: "Inactivo" };
 const STATUS_BADGE  = { ACTIVE: "bg-green-500 text-white", INACTIVE: "bg-red-400 text-white" };
 
@@ -22,6 +26,7 @@ const FILTRO_OPCIONES = [
     { valor: "ADMIN",       label: "Administrador" },
     { valor: "SUPER_ADMIN", label: "Super Admin" },
     { valor: "CITIZEN",     label: "Ciudadano" },
+    { valor: "VOLUNTEER",   label: "Voluntario" },
     { valor: "ACTIVE",      label: "Activo" },
     { valor: "INACTIVE",    label: "Inactivo" },
 ];
@@ -98,6 +103,8 @@ function ModalActivar({ usuario, onConfirm, onCancel, cargando }) {
 
 function Usuarios() {
     const navigate = useNavigate();
+    const { user: authUser } = useAuth();
+    const esSuperAdmin = authUser?.role === "SUPER_ADMIN";
     const { success, error: showError } = useToast();
     const [usuarios, setUsuarios]               = useState([]);
     const [loading, setLoading]                 = useState(true);
@@ -106,34 +113,33 @@ function Usuarios() {
     const [buscar, setBuscar]                   = useState("");
     const [error, setError]                     = useState("");
     const [pagina, setPagina]                   = useState(1);
+    const [totalPaginas, setTotalPaginas]       = useState(0);
+    const [totalElementos, setTotalElementos]   = useState(0);
     const [modalUsuario, setModalUsuario]       = useState(null);
     const [desactivando, setDesactivando]       = useState(false);
     const [modalActivar, setModalActivar]       = useState(null);
     const [activando, setActivando]             = useState(false);
-    const [totalPaginas, setTotalPaginas]       = useState(0);
-    const [totalElementos, setTotalElementos]   = useState(0);
 
     useEffect(() => { setPagina(1); }, [filtro, buscar]);
 
     useEffect(() => {
         setLoading(true);
         setError("");
-        usuariosApi.getAll({
-            page: Math.max(pagina - 1, 0),
-            size: POR_PAGINA_API,
-        })
+
+        const params = { page: Math.max(pagina - 1, 0), size: POR_PAGINA, sort: "status,desc" };
+        if (filtro === "VOLUNTEER")   { params.role = "CITIZEN"; params.volunteer = true; }
+        else if (filtro === "CITIZEN") { params.role = "CITIZEN"; params.volunteer = false; }
+        else if (filtro === "ACTIVE" || filtro === "INACTIVE") { params.status = filtro; }
+        else if (filtro !== "Todos")  { params.role = filtro; }
+        if (buscar.trim()) params.search = buscar.trim();
+
+        usuariosApi.getAll(params)
             .then((res) => {
                 const d = res?.data ?? res;
-                if (Array.isArray(d)) {
-                    setUsuarios(d);
-                    setTotalElementos(d.length);
-                    setTotalPaginas(Math.ceil(d.length / POR_PAGINA_API));
-                } else {
-                    const content = Array.isArray(d?.content) ? d.content : [];
-                    setUsuarios(content);
-                    setTotalElementos(d?.totalElements ?? content.length);
-                    setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA_API));
-                }
+                const content = Array.isArray(d) ? d : (Array.isArray(d?.content) ? d.content : []);
+                setUsuarios(content);
+                setTotalElementos(d?.totalElements ?? content.length);
+                setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA));
             })
             .catch((e) => {
                 setError(e.message);
@@ -144,18 +150,7 @@ function Usuarios() {
             .finally(() => setLoading(false));
     }, [pagina, filtro, buscar]);
 
-    const usuariosFiltrados = usuarios.filter((u) => {
-        const coincideFiltro =
-            filtro === "Todos"                              ? true :
-                filtro === "ACTIVE" || filtro === "INACTIVE"   ? u.status === filtro :
-                    u.role === filtro;
-        const nombre = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
-        const coincideBusqueda =
-            nombre.toLowerCase().includes(buscar.toLowerCase()) ||
-            u.username?.toLowerCase().includes(buscar.toLowerCase()) ||
-            String(u.id).includes(buscar);
-        return coincideFiltro && coincideBusqueda;
-    });
+    const usuariosPagina = usuarios;
 
 
     const handleConfirmarDesactivar = async () => {
@@ -203,7 +198,7 @@ function Usuarios() {
             <MainContainer
                 searchValue={buscar}
                 onSearch={setBuscar}
-                sidebarActions={
+                sidebarActions={esSuperAdmin ? (
                     <button
                         onClick={() => navigate("/usuarios/nuevo")}
                         className="flex items-center w-full gap-3 px-3 py-3 text-sm font-semibold text-purple-600 transition-colors rounded-xl hover:bg-purple-50"
@@ -213,7 +208,7 @@ function Usuarios() {
                         </div>
                         Nuevo administrador
                     </button>
-                }
+                ) : null}
             >
                 <div className="flex flex-col h-full min-h-0 gap-6 overflow-hidden">
 
@@ -234,7 +229,7 @@ function Usuarios() {
                                     {filtro === "Todos" ? "Filtrar" : FILTRO_OPCIONES.find(f => f.valor === filtro)?.label}
                                 </button>
                                 {mostrarFiltro && (
-                                    <div className="absolute right-0 z-10 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg w-44 rounded-xl">
+                                    <div className="absolute right-0 z-20 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg w-44 rounded-xl">
                                         {FILTRO_OPCIONES.map(({ valor, label }) => (
                                             <button
                                                 key={valor}
@@ -281,14 +276,14 @@ function Usuarios() {
                                             Cargando usuarios...
                                         </td>
                                     </tr>
-                                ) : usuariosFiltrados.length > 0 ? (
-                                    usuariosFiltrados.map((u, i) => (
+                                ) : usuariosPagina.length > 0 ? (
+                                    usuariosPagina.map((u, i) => (
                                         <tr
                                             key={u.id}
                                             onClick={() => navigate(`/usuarios/${u.id}`)}
                                             className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                                         >
-                                            <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA_API + i + 1}</td>
+                                            <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
                                             <td className="px-6 py-3">
                                                 <p className="font-medium text-gray-800">
                                                     {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.username}
@@ -296,8 +291,8 @@ function Usuarios() {
                                                 <p className="text-xs text-gray-400">{u.username}</p>
                                             </td>
                                             <td className="px-6 py-3 text-center">
-                          <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ROLE_BADGE[u.role] ?? "bg-gray-100 text-gray-600"}`}>
-                            {ROLE_LABEL[u.role] ?? u.role}
+                          <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ROLE_BADGE[getRoleKey(u)] ?? "bg-gray-100 text-gray-600"}`}>
+                            {ROLE_LABEL[getRoleKey(u)] ?? u.role}
                           </span>
                                             </td>
                                             <td className="px-6 py-3 text-center">

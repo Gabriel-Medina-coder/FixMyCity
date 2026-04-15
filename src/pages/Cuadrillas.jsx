@@ -171,7 +171,7 @@ function Cuadrillas() {
                             </button>
 
                             {mostrarFiltro && (
-                                <div className="absolute right-0 z-10 w-40 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg rounded-xl">
+                                <div className="absolute right-0 z-20 w-40 mt-2 overflow-hidden bg-white border border-gray-200 shadow-lg rounded-xl">
                                     {FILTRO_OPCIONES.map(({ valor, label }) => (
                                         <button
                                             key={valor}
