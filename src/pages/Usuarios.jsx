@@ -123,6 +123,7 @@ function Usuarios() {
     useEffect(() => { setPagina(1); }, [filtro, buscar]);
 
     useEffect(() => {
+        let cancelled = false;
         setLoading(true);
         setError("");
 
@@ -135,6 +136,7 @@ function Usuarios() {
 
         usuariosApi.getAll(params)
             .then((res) => {
+                if (cancelled) return;
                 const d = res?.data ?? res;
                 const content = Array.isArray(d) ? d : (Array.isArray(d?.content) ? d.content : []);
                 setUsuarios(content);
@@ -142,12 +144,15 @@ function Usuarios() {
                 setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA));
             })
             .catch((e) => {
+                if (cancelled) return;
                 setError(e.message);
                 setUsuarios([]);
                 setTotalPaginas(0);
                 setTotalElementos(0);
             })
-            .finally(() => setLoading(false));
+            .finally(() => { if (!cancelled) setLoading(false); });
+
+        return () => { cancelled = true; };
     }, [pagina, filtro, buscar]);
 
     const usuariosPagina = usuarios;
