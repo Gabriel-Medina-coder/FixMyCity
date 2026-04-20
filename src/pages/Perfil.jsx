@@ -156,7 +156,6 @@ function Perfil() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  // ✅ FIXED: password siempre presente en payload, error message desde backend
   const handleGuardar = async () => {
     setFormError("");
 
@@ -177,23 +176,34 @@ function Perfil() {
 
     setGuardando(true);
     try {
-      const payload = {
+      let payload = {
         username:     form.username.trim(),
         firstName:    form.firstName.trim() || null,
         lastName:     form.lastName.trim()  || null,
         email:        form.email.trim(),
-        municipality: form.municipality,
-        password:     cambiarPassword ? form.password : "", // ✅ siempre presente; "" = no cambiar
+        municipality: form.municipality
       };
+
+      if(cambiarPassword){
+        payload = {
+          username:     form.username.trim(),
+          firstName:    form.firstName.trim() || null,
+          lastName:     form.lastName.trim()  || null,
+          email:        form.email.trim(),
+          municipality: form.municipality,
+          password: form.password
+        }
+      }
+
+      console.log(form.password);
+      console.log(payload);
 
       const res = await usuariosApi.updateProfile(authUser.userId, payload);
 
-      // ✅ Merge para no perder campos como role/status que el backend no retorna
       setUsuario((prev) => ({ ...prev, ...(res?.data ?? res) }));
       setEditando(false);
       success("Perfil actualizado correctamente");
     } catch (e) {
-      // ✅ Captura el mensaje estructurado del BusinessException
       const msg = e?.response?.data?.message ?? e.message ?? "No se pudo actualizar el perfil.";
       setFormError(msg);
       showError(msg);
