@@ -111,31 +111,38 @@ function Cuadrillas() {
     const cargarCuadrillas = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await cuadrillasApi.getAll({
+            const params = {
                 page: Math.max(pagina - 1, 0),
                 size: POR_PAGINA_API,
-            });
-            const d = res?.data;
-            if (Array.isArray(d)) {
-                setCuadrillas(d);
-                setTotalElementos(d.length);
-                setTotalPaginas(Math.ceil(d.length / POR_PAGINA_API));
-            } else {
-                const content = Array.isArray(d?.content) ? d.content : [];
-                setCuadrillas(content);
-                setTotalElementos(d?.totalElements ?? content.length);
-                setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA_API));
+            };
+
+            if (filtro !== "Todos") {
+                params.status = filtro;
             }
+
+            if (buscar && buscar.trim() !== "") {
+                params.search = buscar.trim();
+            }
+
+            const res = await cuadrillasApi.getAll(params);
+            const d = res?.data?.data;
+            const content = Array.isArray(d?.content) ? d.content : [];
+
+            setCuadrillas(content);
+            setTotalElementos(d?.totalElements ?? content.length);
+            setTotalPaginas(d?.totalPages ?? 1);
+        } catch (error) {
+            console.error("Error cargando cuadrillas:", error);
+            showError("Error al cargar las cuadrillas");
         } finally {
             setLoading(false);
         }
-    }, [pagina]);
+    }, [pagina, filtro, buscar, showError]);
 
     useEffect(() => {
         cargarCuadrillas();
     }, [cargarCuadrillas, location.key]);
 
-    const filtradasPagina = cuadrillas;
 
     const sidebarActions = (
         <button
@@ -210,8 +217,8 @@ function Cuadrillas() {
                                             Cargando cuadrillas...
                                         </td>
                                     </tr>
-                                ) : filtradasPagina.length > 0 ? (
-                                    filtradasPagina.map((c, i) => (
+                                ) : cuadrillas.length > 0 ? (
+                                        cuadrillas.map((c, i) => (
                                         <tr
                                             key={c.id}
                                             onClick={() => navigate(`/cuadrillas/${c.id}`)}
