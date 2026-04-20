@@ -23,7 +23,7 @@ function Navbar({ searchValue, onSearch }) {
     : "??";
 
   return (
-    <header className="flex items-center flex-shrink-0 gap-4 px-6 py-3 bg-white shadow-xl rounded-2xl min-h-[4.5rem]">
+    <header className="flex items-vcenter flex-shrink-0 gap-4 px-6 py-3 bg-white shadow-xl rounded-2xl min-h-[4.5rem]">
       {onSearch && (
         <div className="flex items-center flex-1 gap-3 px-4 py-2 border border-gray-300 rounded-full focus-within:border-purple-400 transition-colors bg-white">
           <label htmlFor="global-search" className="sr-only">
@@ -35,7 +35,7 @@ function Navbar({ searchValue, onSearch }) {
             type="text"
             value={searchValue}
             onChange={(e) => onSearch(e.target.value)}
-            placeholder="Buscar..."
+            placeholder="Buscar por nombre o correo"
             className="flex-1 text-base text-gray-700 placeholder-gray-400 bg-transparent focus:outline-none"
           />
         </div>
