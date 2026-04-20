@@ -185,14 +185,7 @@ function Perfil() {
       };
 
       if(cambiarPassword){
-        payload = {
-          username:     form.username.trim(),
-          firstName:    form.firstName.trim() || null,
-          lastName:     form.lastName.trim()  || null,
-          email:        form.email.trim(),
-          municipality: form.municipality,
-          password: form.password
-        }
+        payload.password = form.password
       }
 
       console.log(form.password);
