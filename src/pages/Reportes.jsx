@@ -677,7 +677,7 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
                         <select
                             value={municipio}
                             onChange={(e) => setMunicipio(e.target.value)}
-                            className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white cursor-pointer"
+                            className="px-4 py-3 text-sm bg-white border-2 border-gray-200 cursor-pointer rounded-xl focus:outline-none focus:border-purple-400"
                         >
                             <option value="">Selecciona un municipio</option>
                             {MUNICIPIOS_MORELOS.map((m) => (
@@ -702,12 +702,12 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
 
                     {/* 7.3 — Vista previa de estadísticas */}
                     {(loadingPreview || preview) && (
-                        <div className="flex flex-col gap-3 p-4 bg-gray-50 border border-gray-200 rounded-xl">
-                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Estadísticas del período</p>
+                        <div className="flex flex-col gap-3 p-4 border border-gray-200 bg-gray-50 rounded-xl">
+                            <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Estadísticas del período</p>
                             {loadingPreview ? (
                                 <div className="grid grid-cols-4 gap-2 animate-pulse">
                                     {[...Array(4)].map((_, i) => (
-                                        <div key={i} className="h-14 bg-gray-200 rounded-lg" />
+                                        <div key={i} className="bg-gray-200 rounded-lg h-14" />
                                     ))}
                                 </div>
                             ) : (
@@ -749,12 +749,12 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
                     {/* Estado (opcional) — 7.2 */}
                     <div className="flex flex-col gap-1">
                         <label className="text-sm font-semibold text-gray-700">
-                            Estado de denuncia <span className="text-gray-400 font-normal">(opcional)</span>
+                            Estado de denuncia <span className="font-normal text-gray-400">(opcional)</span>
                         </label>
                         <select
                             value={estado}
                             onChange={(e) => setEstado(e.target.value)}
-                            className="px-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-400 bg-white cursor-pointer"
+                            className="px-4 py-3 text-sm bg-white border-2 border-gray-200 cursor-pointer rounded-xl focus:outline-none focus:border-purple-400"
                         >
                             <option value="">Todos los estados</option>
                             {Object.entries(STATUS_LABEL).map(([key, label]) => (
@@ -792,7 +792,7 @@ function ModalGenerarReporte({ onClose, municipioInicial }) {
                         Cancelar
                     </button>
                     <button onClick={handleGenerar} disabled={generando}
-                        className="flex-1 py-3 text-sm font-semibold text-white bg-purple-600 rounded-2xl hover:bg-purple-700 disabled:opacity-60 transition-colors">
+                        className="flex-1 py-3 text-sm font-semibold text-white transition-colors bg-purple-600 rounded-2xl hover:bg-purple-700 disabled:opacity-60">
                         {generando ? "Generando..." : labelFormato[formato]}
                     </button>
                 </div>
@@ -834,11 +834,15 @@ function Reportes() {
         setLoading(true);
         setLoadError("");
         try {
-            const res = await reportesApi.getAll({
+            const params = {
                 page: Math.max(pagina - 1, 0),
                 size: POR_PAGINA,
                 sort: "createdAt,desc",
-            });
+            };
+            if (filtro !== "Todos") params.status = filtro;
+            if (buscar.trim())      params.search = buscar.trim();
+
+            const res = await reportesApi.getAll(params);
             const d = res?.data;
             if (Array.isArray(d)) {
                 setReportes(d);
@@ -848,7 +852,7 @@ function Reportes() {
             }
 
             const content = Array.isArray(d?.content) ? d.content : [];
-            setReportes(ordenarPorCreacionDesc(content));
+            setReportes(content);
             setTotalElementos(d?.totalElements ?? content.length);
             setTotalPaginas(d?.totalPages ?? Math.ceil(content.length / POR_PAGINA));
         } catch (err) {
@@ -858,7 +862,7 @@ function Reportes() {
         } finally {
             setLoading(false);
         }
-    }, [pagina, showError]);
+    }, [pagina, filtro, buscar, showError]);
 
     const handleEliminar = async () => {
         if (!modalEliminar) return;
@@ -905,14 +909,6 @@ function Reportes() {
         }
     }, [pagina, totalPaginas]);
 
-    const reportesFiltrados = reportes.filter((r) => {
-        const coincideBusqueda =
-            r.title.toLowerCase().includes(buscar.toLowerCase()) ||
-            String(r.id).includes(buscar);
-        const coincideEstado = filtro === "Todos" || r.status === filtro;
-        return coincideBusqueda && coincideEstado;
-    });
-
     const reportesPagina = reportes;
     const hayFiltrosActivos = buscar.trim() !== "" || filtro !== "Todos";
 
@@ -931,7 +927,7 @@ function Reportes() {
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => setModalReporte(true)}
-                                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-purple-600 transition-colors bg-purple-50 border border-purple-200 rounded-xl hover:bg-purple-100"
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-purple-600 transition-colors border border-purple-200 bg-purple-50 rounded-xl hover:bg-purple-100"
                             >
                                 <FilePdf size={16} weight="fill" />
                                 Generar reporte
@@ -1005,7 +1001,7 @@ function Reportes() {
                                         <tr
                                             key={r.id}
                                             onClick={() => navigate(`/reportes/${r.id}`)}
-                                            className="transition-colors border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+                                            className="transition-colors border-b border-gray-100 cursor-pointer hover:bg-gray-50"
                                         >
                                             <td className="w-20 px-6 py-3 text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
                                             <td className="px-6 py-3 text-gray-800">
@@ -1063,7 +1059,7 @@ function Reportes() {
                         <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 shrink-0">
               <span className="text-xs text-gray-400">
                 {hayFiltrosActivos
-                    ? `${reportesFiltrados.length} reporte${reportesFiltrados.length !== 1 ? "s" : ""} encontrado${reportesFiltrados.length !== 1 ? "s" : ""} en esta página`
+                    ? `${totalElementos} reporte${totalElementos !== 1 ? "s" : ""} encontrado${totalElementos !== 1 ? "s" : ""}`
                     : `${totalElementos} reporte${totalElementos !== 1 ? "s" : ""} en total`}
               </span>
                             <Paginacion pagina={pagina} totalPaginas={totalPaginas} onChange={setPagina} />

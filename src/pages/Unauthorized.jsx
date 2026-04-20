@@ -16,14 +16,14 @@ function Unauthorized() {
             <Warning size={64} className="text-red-600" weight="fill" />
           </div>
         </div>
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">Acceso Denegado</h1>
-        <p className="text-gray-600 mb-8 max-w-md">
+        <h1 className="mb-2 text-4xl font-bold text-gray-900">Acceso Denegado</h1>
+        <p className="max-w-md mb-8 text-gray-600">
           No tienes permisos para acceder a esta sección. Si crees que es un error,
           contacta al administrador.
         </p>
         <button
           onClick={() => navigate("/dashboard")}
-          className="px-6 py-2 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition-colors"
+          className="px-6 py-2 font-semibold text-white transition-colors bg-purple-600 rounded-lg hover:bg-purple-700"
         >
           Volver al Dashboard
         </button>
@@ -33,5 +33,3 @@ function Unauthorized() {
 }
 
 export default Unauthorized;
-
-

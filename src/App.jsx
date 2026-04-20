@@ -101,7 +101,7 @@ function App() {
                 <PrivateRoute
                   requiredRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}
                   requiredModule={MODULES.REPORTES}
-                >
+                > 
                   <Reportes />
                 </PrivateRoute>
               }

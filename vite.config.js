@@ -9,7 +9,7 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'https://apifmc-production.up.railway.app',
+        target: 'http://localhost:8080',
         changeOrigin: true,
       }
     }
